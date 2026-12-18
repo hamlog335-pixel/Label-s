@@ -26,6 +26,11 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,7 +55,7 @@ import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
 
-private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false)
+private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1)
 
 @Composable
 fun CustomStickerEditorScreen(onBack: () -> Unit) {
@@ -68,6 +73,19 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     var printing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var showImageEditor by remember { mutableStateOf(false) }
+    var cropLeft by remember { mutableFloatStateOf(0f) }
+    var cropTop by remember { mutableFloatStateOf(0f) }
+    var cropRight by remember { mutableFloatStateOf(1f) }
+    var cropBottom by remember { mutableFloatStateOf(1f) }
+    var imageRotation by remember { mutableFloatStateOf(0f) }
+    var showOpenDesign by remember { mutableStateOf(false) }
+    var savedDesigns by remember { mutableStateOf<List<File>>(emptyList()) }
+    val undoStack = remember { mutableStateListOf<List<EditorLayer>>() }
+    val redoStack = remember { mutableStateListOf<List<EditorLayer>>() }
+    fun rememberUndo() { undoStack.add(layers.toList()); if (undoStack.size > 30) undoStack.removeAt(0); redoStack.clear() }
+    fun undoEdit() { if (undoStack.isNotEmpty()) { redoStack.add(layers.toList()); val old = undoStack.removeAt(undoStack.lastIndex); layers.clear(); layers.addAll(old); selectedLayer = selectedLayer.coerceIn(0, (layers.size - 1).coerceAtLeast(0)) } }
+    fun redoEdit() { if (redoStack.isNotEmpty()) { undoStack.add(layers.toList()); val next = redoStack.removeAt(redoStack.lastIndex); layers.clear(); layers.addAll(next); selectedLayer = selectedLayer.coerceIn(0, (layers.size - 1).coerceAtLeast(0)) } }
 
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -81,6 +99,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     val options = BitmapFactory.Options().apply { inSampleSize = sample }
                     val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                     if (bitmap != null) {
+                        rememberUndo()
                         layers.add(EditorLayer(bitmap))
                         selectedLayer = layers.lastIndex
                         status = null
@@ -98,7 +117,11 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Text("Editor", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765E8))
-            TextButton(onClick = { showResize = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Resize") }
+            IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo") }
+            IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo") }
+            IconButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = "Design saved." } catch (e: Exception) { status = e.message ?: "Save failed." } }) { Icon(Icons.Default.Save, "Save") }
+            IconButton(onClick = { savedDesigns = File(context.filesDir, "editor_designs").listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() } ?: emptyList(); showOpenDesign = true }) { Icon(Icons.Default.FolderOpen, "Open") }
+            TextButton(onClick = { showResize = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Resize") }
         }
         Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth().height(24.dp), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold)
 
@@ -117,7 +140,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                 layers.forEachIndexed { index, layer ->
                     val dragModifier = if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
-                        detectDragGestures { change, dragAmount ->
+                        detectDragGestures(onDragStart = { rememberUndo() }) { change, dragAmount ->
                             change.consume()
                             val current = layers.getOrNull(index) ?: return@detectDragGestures
                             val nextX = (current.x + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
@@ -131,7 +154,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                             contentDescription = "Sticker image " + (index + 1),
                             contentScale = if (layer.crop) ContentScale.Crop else ContentScale.Fit,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = layer.zoom; scaleY = layer.zoom
+                                scaleX = layer.zoom; scaleY = layer.zoom; rotationZ = layer.rotation
                                 translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
                             }.then(dragModifier)
                         )
@@ -139,9 +162,9 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         Text(
                             text = layer.text,
                             color = Color.Black,
-                            fontSize = (32f * layer.zoom).sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
+                            fontSize = (layer.fontSize * layer.zoom).sp,
+                            fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
+                            textAlign = when (layer.textAlign) { 0 -> TextAlign.Start; 2 -> TextAlign.End; else -> TextAlign.Center },
                             modifier = Modifier.align(Alignment.Center).graphicsLayer {
                                 translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
                             }.then(dragModifier)
@@ -215,10 +238,10 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (selected.text == null) {
                             OutlinedButton(
-                                onClick = { layers[selectedLayer] = selected.copy(crop = !selected.crop) },
+                                onClick = { cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f; imageRotation = selected.rotation; showImageEditor = true },
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) { Text(if (selected.crop) "Fit" else "Crop", fontSize = 11.sp) }
+                            ) { Icon(Icons.Default.Edit, null, modifier = Modifier.size(14.dp)); Text("Edit", fontSize = 11.sp) }
                         } else {
                             OutlinedButton(
                                 onClick = { textDraft = selected.text ?: ""; editingTextLayer = selectedLayer; showTextEditor = true },
@@ -228,6 +251,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         }
                         OutlinedButton(
                             onClick = {
+                                rememberUndo()
                                 if (selectedLayer < layers.lastIndex) {
                                     val item = layers.removeAt(selectedLayer)
                                     layers.add(selectedLayer + 1, item)
@@ -240,6 +264,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         ) { Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(15.dp)); Text("Forward", fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = {
+                                rememberUndo()
                                 if (selectedLayer > 0) {
                                     val item = layers.removeAt(selectedLayer)
                                     layers.add(selectedLayer - 1, item)
@@ -252,6 +277,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         ) { Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(15.dp)); Text("Backward", fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = {
+                                rememberUndo()
                                 if (selected.text == null && !selected.bitmap.isRecycled) selected.bitmap.recycle()
                                 layers.removeAt(selectedLayer)
                                 selectedLayer = (selectedLayer - 1).coerceAtLeast(0)
@@ -296,10 +322,24 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     placeholder = { Text("Enter your text") },
                     singleLine = false
                 )
+                val ti = editingTextLayer ?: selectedLayer
+                val tl = layers.getOrNull(ti)?.takeIf { it.text != null }
+                if (tl != null) {
+                    Text("Font size", fontWeight = FontWeight.SemiBold)
+                    Slider(value = tl.fontSize, onValueChange = { layers[ti] = tl.copy(fontSize = it) }, valueRange = 10f..100f)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = tl.bold, onCheckedChange = { layers[ti] = tl.copy(bold = it) })
+                        Text("Bold")
+                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 0) }) { Text("Left") }
+                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 1) }) { Text("Center") }
+                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 2) }) { Text("Right") }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (textDraft.isNotBlank()) {
+                        rememberUndo()
                         val editIndex = editingTextLayer
                         if (editIndex != null && editIndex in layers.indices && layers[editIndex].text != null) {
                             layers[editIndex] = layers[editIndex].copy(text = textDraft)
@@ -314,6 +354,52 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 }) { Text("Apply") }
             },
             dismissButton = { TextButton(onClick = { showTextEditor = false }) { Text("Cancel") } }
+        )
+    }
+
+
+    if (showImageEditor && selected != null && selected.text == null) {
+        AlertDialog(onDismissRequest = { showImageEditor = false }, title = { Text("Image Editor") },
+            text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(145.dp).background(Color(0xFFF2F4F7)), contentAlignment = Alignment.Center) {
+                    Image(selected.bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
+                }
+                Text("Crop left"); Slider(cropLeft, { cropLeft = it.coerceAtMost(cropRight - 0.05f) }, valueRange = 0f..0.95f)
+                Text("Crop top"); Slider(cropTop, { cropTop = it.coerceAtMost(cropBottom - 0.05f) }, valueRange = 0f..0.95f)
+                Text("Crop right"); Slider(cropRight, { cropRight = it.coerceAtLeast(cropLeft + 0.05f) }, valueRange = 0.05f..1f)
+                Text("Crop bottom"); Slider(cropBottom, { cropBottom = it.coerceAtLeast(cropTop + 0.05f) }, valueRange = 0.05f..1f)
+                Text("Rotation"); Slider(imageRotation, { imageRotation = it }, valueRange = -180f..180f)
+            } },
+            confirmButton = { TextButton(onClick = {
+                rememberUndo()
+                val src = selected.bitmap
+                val l = (src.width * cropLeft).toInt().coerceIn(0, src.width - 1)
+                val t = (src.height * cropTop).toInt().coerceIn(0, src.height - 1)
+                val r = (src.width * cropRight).toInt().coerceIn(l + 1, src.width)
+                val b = (src.height * cropBottom).toInt().coerceIn(t + 1, src.height)
+                val cropped = if (l == 0 && t == 0 && r == src.width && b == src.height) src else Bitmap.createBitmap(src, l, t, r - l, b - t)
+                layers[selectedLayer] = selected.copy(bitmap = cropped, rotation = imageRotation)
+                showImageEditor = false
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { showImageEditor = false }) { Text("Cancel") } }
+        )
+    }
+    if (showOpenDesign) {
+        AlertDialog(onDismissRequest = { showOpenDesign = false }, title = { Text("Open saved design") },
+            text = { Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                if (savedDesigns.isEmpty()) Text("No saved designs yet.")
+                savedDesigns.forEach { file ->
+                    TextButton(onClick = {
+                        try {
+                            val loaded = loadEditorDesign(context, file)
+                            layers.clear(); layers.addAll(loaded.first)
+                            widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
+                            selectedLayer = 0; showOpenDesign = false; status = "Design opened."
+                        } catch (e: Exception) { status = e.message ?: "Could not open design." }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(file.nameWithoutExtension) }
+                }
+            } },
+            confirmButton = { TextButton(onClick = { showOpenDesign = false }) { Text("Close") } }
         )
     }
 
@@ -381,9 +467,9 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
         if (layer.text != null) {
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = AndroidColor.BLACK
-                textAlign = Paint.Align.CENTER
-                textSize = 42f * layer.zoom
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                textAlign = when (layer.textAlign) { 0 -> Paint.Align.LEFT; 2 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
+                textSize = layer.fontSize * layer.zoom
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             }
             val x = w / 2f + layer.x * w
             val y = h / 2f + layer.y * h - (textPaint.ascent() + textPaint.descent()) / 2f
@@ -393,7 +479,8 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
             val fit = if (layer.crop) max(w.toFloat() / b.width, h.toFloat() / b.height) else min(w.toFloat() / b.width, h.toFloat() / b.height)
             val dw = b.width * fit * layer.zoom; val dh = b.height * fit * layer.zoom
             val left = (w - dw) / 2f + layer.x * w; val top = (h - dh) / 2f + layer.y * h
-            canvas.drawBitmap(b, null, RectF(left, top, left + dw, top + dh), paint)
+            canvas.save(); canvas.rotate(layer.rotation, left + dw / 2f, top + dh / 2f)
+            canvas.drawBitmap(b, null, RectF(left, top, left + dw, top + dh), paint); canvas.restore()
         }
         canvas.restoreToCount(save)
     }
@@ -412,4 +499,37 @@ private fun saveEditorRecent(context: android.content.Context, bitmap: Bitmap, w
         for (i in 0 until minOf(array.length(), 19)) next.put(array.getJSONObject(i))
         prefs.edit().putString("items", next.toString()).apply()
     } catch (_: Exception) { }
+}
+
+private fun saveEditorDesign(context: android.content.Context, layers: List<EditorLayer>, width: Int, height: Int) {
+    val dir = File(context.filesDir, "editor_designs").apply { mkdirs() }
+    val id = "design_" + System.currentTimeMillis()
+    val items = org.json.JSONArray()
+    layers.forEachIndexed { index, layer ->
+        val item = org.json.JSONObject().put("text", layer.text).put("x", layer.x).put("y", layer.y)
+            .put("zoom", layer.zoom).put("crop", layer.crop).put("rotation", layer.rotation)
+            .put("fontSize", layer.fontSize).put("bold", layer.bold).put("textAlign", layer.textAlign)
+        if (layer.text == null) {
+            val imageFile = File(dir, "${id}_${index}.png")
+            FileOutputStream(imageFile).use { layer.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            item.put("image", imageFile.name)
+        }
+        items.put(item)
+    }
+    File(dir, "$id.json").writeText(org.json.JSONObject().put("width", width).put("height", height).put("layers", items).toString())
+}
+private fun loadEditorDesign(context: android.content.Context, file: File): Pair<List<EditorLayer>, Pair<Int, Int>> {
+    val json = org.json.JSONObject(file.readText())
+    val items = json.getJSONArray("layers")
+    val loaded = mutableListOf<EditorLayer>()
+    for (i in 0 until items.length()) {
+        val item = items.getJSONObject(i)
+        val text = if (item.isNull("text")) null else item.getString("text")
+        val bitmap = if (text == null) BitmapFactory.decodeFile(File(file.parentFile, item.getString("image")).absolutePath)
+            ?: throw IllegalStateException("Image file missing.") else Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        loaded.add(EditorLayer(bitmap, text, item.optDouble("x", 0.0).toFloat(), item.optDouble("y", 0.0).toFloat(),
+            item.optDouble("zoom", 1.0).toFloat(), item.optBoolean("crop", false), item.optDouble("rotation", 0.0).toFloat(),
+            item.optDouble("fontSize", 32.0).toFloat(), item.optBoolean("bold", true), item.optInt("textAlign", 1)))
+    }
+    return loaded to (json.getInt("width") to json.getInt("height"))
 }
