@@ -659,15 +659,15 @@ internal fun createStickerBitmap(
     canvas.drawText(priceText, width / 2f, height * 0.455f, textPaint)
 
     // Keep the machine-readable barcode payload unchanged (no spaces).
-    val barcodeWidth = (width * 0.90f).toInt().coerceAtLeast(80)
-    val barcodeH = (height * 0.34f * (barcodeHeight / 28f)).toInt()
+    val barcodeWidth = (width * 0.95f).toInt().coerceAtLeast(80)
+    val barcodeH = (height * 0.33f * (barcodeHeight / 28f)).toInt()
         .coerceIn(12, (height * 0.40f).toInt().coerceAtLeast(12))
     val hints = mapOf(com.google.zxing.EncodeHintType.MARGIN to 8)
     val matrix = com.google.zxing.MultiFormatWriter().encode(
         code, com.google.zxing.BarcodeFormat.CODE_128, barcodeWidth, barcodeH, hints
     )
     val barcodeTop = height * 0.48f
-    val barcodeDisplayHeight = height * 0.36f
+    val barcodeDisplayHeight = height * 0.33f
     val left = (width - matrix.width) / 2f
     val modulePaint = android.graphics.Paint().apply {
         color = android.graphics.Color.BLACK
@@ -818,7 +818,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         SettingsSectionTitle("Developer information")
         Text("App name: Labels", color = Color.DarkGray)
         Text("Developer: Ameer Bin Meer", color = Color.DarkGray)
-        Text("Version: 0.2", color = Color.DarkGray)
+        Text("Version: ${BuildConfig.VERSION_NAME}", color = Color.DarkGray)
         Spacer(Modifier.height(12.dp))
         }
     }
