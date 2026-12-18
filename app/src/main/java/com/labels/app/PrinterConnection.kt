@@ -2,6 +2,7 @@ package com.labels.app
 
 import android.Manifest
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothAdapter
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,20 +28,54 @@ object LabelsPrinterManager {
 
     fun isConnected(): Boolean = try { printer?.isConnected() == true } catch (_: Exception) { false }
 
+    private fun bluetoothAdapter(): BluetoothAdapter {
+        return BluetoothAdapter.getDefaultAdapter()
+            ?: throw IllegalStateException("اس فون میں بلوٹوتھ دستیاب نہیں ہے")
+    }
+
     fun findPaired(context: android.content.Context): List<BluetoothDevice> {
-        val sdk = printer ?: BixolonLabelPrinter(context.applicationContext).also { printer = it }
-        return sdk.findBluetoothPrinters().toList()
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) throw SecurityException("بلوٹوتھ کی اجازت دیں")
+        val adapter = bluetoothAdapter()
+        if (!adapter.isEnabled) throw IllegalStateException("فون کا بلوٹوتھ آن کریں")
+        return adapter.bondedDevices?.toList()?.sortedBy { device ->
+            try { device.name ?: device.address } catch (_: SecurityException) { device.address }
+        } ?: emptyList()
+    }
+
+    fun reconnectSaved(context: android.content.Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        val address = context.getSharedPreferences("labels_printer", 0).getString("printer_address", null) ?: return false
+        val device = findPaired(context).firstOrNull { it.address.equals(address, ignoreCase = true) } ?: return false
+        return connect(context, device)
     }
 
     fun connect(context: android.content.Context, device: BluetoothDevice): Boolean {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) throw SecurityException("بلوٹوتھ کی اجازت دیں")
+        if (!bluetoothAdapter().isEnabled) throw IllegalStateException("فون کا بلوٹوتھ آن کریں")
         val sdk = BixolonLabelPrinter(context.applicationContext)
         val result = sdk.connect(device.address)
-        if (!sdk.isConnected()) throw IllegalStateException(result.ifBlank { "پرنٹر سے رابطہ نہیں ہو سکا" })
-        try { printer?.disconnect() } catch (_: Exception) { }
+        if (!sdk.isConnected()) {
+            try { sdk.disconnect() } catch (_: Exception) { }
+            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "پرنٹر سے رابطہ نہیں ہو سکا")
+        }
+        val oldPrinter = printer
         printer = sdk
         connectedName = try { device.name ?: device.address } catch (_: SecurityException) { device.address }
         context.getSharedPreferences("labels_printer", 0).edit().putString("printer_address", device.address).apply()
+        try { if (oldPrinter !== sdk) oldPrinter?.disconnect() } catch (_: Exception) { }
         return true
+    }
+
+    fun disconnect() {
+        try { printer?.disconnect() } catch (_: Exception) { }
+        printer = null
+        connectedName = null
     }
     fun printSticker(
         context: android.content.Context,
@@ -53,7 +88,13 @@ object LabelsPrinterManager {
         copies: Int
     ): String {
         var sdk = printer
-        if (sdk == null || !isConnected()) throw IllegalStateException("پہلے بلوٹوتھ پرنٹر منسلک کریں")
+        if (sdk == null || !isConnected()) {
+            val restored = try { reconnectSaved(context) } catch (_: Exception) { false }
+            sdk = printer
+            if (!restored || sdk == null || !isConnected()) {
+                throw IllegalStateException("محفوظ پرنٹر سے رابطہ نہیں ہو سکا۔ بلوٹوتھ سیٹنگز میں جا کر دوبارہ منسلک کریں۔")
+            }
+        }
         val dpi = 203f
         val w = (widthMm / 25.4f * dpi).toInt().coerceAtLeast(1)
         val h = (heightMm / 25.4f * dpi).toInt().coerceAtLeast(1)
@@ -125,14 +166,19 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
     var devices by remember { mutableStateOf<List<BluetoothDevice>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var bluetoothOff by remember { mutableStateOf(false) }
 
     fun scan() {
         loading = true
         error = null
         try {
             devices = LabelsPrinterManager.findPaired(context)
-            if (devices.isEmpty()) error = "کوئی پیئر شدہ پرنٹر نہیں ملا۔ پہلے فون کی بلوٹوتھ سیٹنگ میں پرنٹر جوڑیں۔"
-        } catch (e: Exception) { error = e.message ?: "پرنٹر تلاش نہیں ہو سکا" }
+            bluetoothOff = false
+            if (devices.isEmpty()) error = "کوئی جوڑا ہوا پرنٹر نہیں ملا۔ پہلے فون کی بلوٹوتھ سیٹنگ میں پرنٹر جوڑیں۔"
+        } catch (e: Exception) {
+            bluetoothOff = e.message?.contains("بلوٹوتھ آن", ignoreCase = true) == true
+            error = e.message ?: "پرنٹر تلاش نہیں ہو سکا"
+        }
         loading = false
     }
 
@@ -152,6 +198,13 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (loading) CircularProgressIndicator()
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (bluetoothOff) {
+                    TextButton(onClick = {
+                        try {
+                            context.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) { error = e.message ?: "بلوٹوتھ آن نہیں ہو سکا" }
+                    }) { Text("Bluetooth آن کریں") }
+                }
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     items(devices) { device ->
                         val name = try { device.name ?: "پرنٹر" } catch (_: SecurityException) { "پرنٹر" }
