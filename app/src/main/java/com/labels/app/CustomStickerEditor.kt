@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.layout.ContentScale
@@ -49,7 +50,7 @@ import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
 
-private data class EditorLayer(val bitmap: Bitmap, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false)
+private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false)
 
 @Composable
 fun CustomStickerEditorScreen(onBack: () -> Unit) {
@@ -59,6 +60,8 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     var widthText by remember { mutableStateOf("50") }
     var heightText by remember { mutableStateOf("50") }
     var showResize by remember { mutableStateOf(false) }
+    var showTextEditor by remember { mutableStateOf(false) }
+    var textDraft by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(false) }
     var quantity by remember { mutableStateOf("1") }
     var printing by remember { mutableStateOf(false) }
@@ -71,7 +74,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                    status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
+                    status = "Could not open this image. Please select another image."
                 } else {
                     val sample = maxOf(1, Integer.highestOneBit(maxOf(bounds.outWidth, bounds.outHeight) / 2048))
                     val options = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -82,7 +85,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         status = null
                     } else status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
                 }
-            } catch (e: Exception) { status = "تصویر لوڈ نہیں ہوئی: " + (e.message ?: "نامعلوم خرابی") }
+            } catch (e: Exception) { status = "Image could not be loaded: " + (e.message ?: "Unknown error") }
         }
     }
 
@@ -105,50 +108,58 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             val frameWidth = minOf(maxWidth, maxHeight * ratio)
             val frameHeight = frameWidth / ratio
             BoxWithConstraints(
-                Modifier.size(frameWidth, frameHeight)
+                Modifier.size(frameWidth, frameHeight).clipToBounds()
                     .background(Color.White)
                     .border(1.dp, Color(0xFF9AA7B8), RoundedCornerShape(3.dp))
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                 layers.forEachIndexed { index, layer ->
-                    Image(
-                        bitmap = layer.bitmap.asImageBitmap(),
-                        contentDescription = "Sticker image " + (index + 1),
-                        contentScale = if (layer.crop) ContentScale.Crop else ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = layer.zoom
-                                scaleY = layer.zoom
-                                translationX = layer.x * canvasWidth
-                                translationY = layer.y * canvasHeight
-                            }
-                            .then(
-                                if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
-                                    detectDragGestures { change, dragAmount ->
-                                        change.consume()
-                                        val current = layers.getOrNull(index) ?: return@detectDragGestures
-                                        val nextX = (current.x + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
-                                        val nextY = (current.y + dragAmount.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
-                                        layers[index] = current.copy(x = nextX, y = nextY)
-                                    }
-                                } else Modifier
-                            )
-                    )
+                    val dragModifier = if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            val current = layers.getOrNull(index) ?: return@detectDragGestures
+                            val nextX = (current.x + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            val nextY = (current.y + dragAmount.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            layers[index] = current.copy(x = nextX, y = nextY)
+                        }
+                    } else Modifier
+                    if (layer.text == null) {
+                        Image(
+                            bitmap = layer.bitmap.asImageBitmap(),
+                            contentDescription = "Sticker image " + (index + 1),
+                            contentScale = if (layer.crop) ContentScale.Crop else ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = layer.zoom; scaleY = layer.zoom
+                                translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
+                            }.then(dragModifier)
+                        )
+                    } else {
+                        Text(
+                            text = layer.text,
+                            color = Color.Black,
+                            fontSize = (32f * layer.zoom).sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.align(Alignment.Center).graphicsLayer {
+                                translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
+                            }.then(dragModifier)
+                        )
+                    }
                 }
             }
         }
 
         if (layers.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("تصویر:", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Layers:", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(6.dp))
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     layers.forEachIndexed { index, _ ->
                         FilterChip(
                             selected = selectedLayer == index,
                             onClick = { selectedLayer = index },
-                            label = { Text("Image " + (index + 1), fontSize = 11.sp) },
+                            label = { Text((if (layers[index].text == null) "Image " else "Text ") + (layers.take(index + 1).count { (it.text == null) == (layers[index].text == null) }), fontSize = 11.sp) },
                             modifier = Modifier.height(32.dp)
                         )
                     }
@@ -158,15 +169,26 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(38.dp))
         }
 
-        OutlinedButton(
-            onClick = { gallery.launch("image/*") },
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            contentPadding = PaddingValues(vertical = 4.dp),
-            shape = RoundedCornerShape(11.dp)
-        ) {
-            Icon(Icons.Default.Collections, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("گیلری سے تصویر منتخب کریں", fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { gallery.launch("image/*") },
+                modifier = Modifier.weight(1f).height(40.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                shape = RoundedCornerShape(11.dp)
+            ) {
+                Icon(Icons.Default.Collections, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Image", fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = {
+                    textDraft = selected?.text ?: ""
+                    showTextEditor = true
+                },
+                modifier = Modifier.weight(1f).height(40.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                shape = RoundedCornerShape(11.dp)
+            ) { Text("Add Text", fontSize = 13.sp) }
         }
 
         if (selected != null) {
@@ -177,7 +199,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Text("پوزیشن", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                        Text("Position", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
                         IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowUpward, "Move up", tint = Color(0xFF1765E8)) }
                         IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowBack, "Move left", tint = Color(0xFF1765E8)) }
                         IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowForward, "Move right", tint = Color(0xFF1765E8)) }
@@ -205,7 +227,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                             enabled = selectedLayer < layers.lastIndex,
                             modifier = Modifier.weight(1f).height(34.dp),
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                        ) { Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(15.dp)); Text("آگے", fontSize = 11.sp) }
+                        ) { Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(15.dp)); Text("Forward", fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = {
                                 if (selectedLayer > 0) {
@@ -217,16 +239,16 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                             enabled = selectedLayer > 0,
                             modifier = Modifier.weight(1f).height(34.dp),
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                        ) { Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(15.dp)); Text("پیچھے", fontSize = 11.sp) }
+                        ) { Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(15.dp)); Text("Backward", fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = {
-                                if (!selected.bitmap.isRecycled) selected.bitmap.recycle()
+                                if (selected.text == null && !selected.bitmap.isRecycled) selected.bitmap.recycle()
                                 layers.removeAt(selectedLayer)
                                 selectedLayer = (selectedLayer - 1).coerceAtLeast(0)
                             },
                             modifier = Modifier.weight(1f).height(34.dp),
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                        ) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(15.dp)); Text("ہٹائیں", fontSize = 11.sp) }
+                        ) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(15.dp)); Text("Remove", fontSize = 11.sp) }
                     }
                 }
             }
@@ -237,7 +259,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
         status?.let { Text(it, color = Color(0xFFB42318), fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp)) }
         Button(
             onClick = {
-                if (layers.isEmpty()) status = "Please select an image first."
+                if (layers.isEmpty()) status = "Please add an image or text first."
                 else try {
                     previewBitmap = renderEditorBitmap(layers.toList(), width, height)
                     quantity = "1"
@@ -249,6 +271,38 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(44.dp),
             shape = RoundedCornerShape(12.dp)
         ) { Text("Print", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+    }
+
+    if (showTextEditor) {
+        AlertDialog(
+            onDismissRequest = { showTextEditor = false },
+            title = { Text("Add / Edit Text") },
+            text = {
+                OutlinedTextField(
+                    value = textDraft,
+                    onValueChange = { textDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Sticker text") },
+                    placeholder = { Text("Enter your text") },
+                    singleLine = false
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (textDraft.isNotBlank()) {
+                        if (selected?.text != null) {
+                            layers[selectedLayer] = selected.copy(text = textDraft)
+                        } else {
+                            val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                            layers.add(EditorLayer(bitmap = blank, text = textDraft))
+                            selectedLayer = layers.lastIndex
+                        }
+                    }
+                    showTextEditor = false
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { showTextEditor = false }) { Text("Cancel") } }
+        )
     }
 
     if (showResize) {
@@ -310,12 +364,25 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
     val canvas = Canvas(result); canvas.drawColor(AndroidColor.WHITE)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     layers.forEach { layer ->
-        val b = layer.bitmap
-        val fit = if (layer.crop) max(w.toFloat() / b.width, h.toFloat() / b.height) else min(w.toFloat() / b.width, h.toFloat() / b.height)
-        val dw = b.width * fit * layer.zoom; val dh = b.height * fit * layer.zoom
-        val left = (w - dw) / 2f + layer.x * w; val top = (h - dh) / 2f + layer.y * h
-        val save = canvas.save(); canvas.clipRect(0f, 0f, w.toFloat(), h.toFloat())
-        canvas.drawBitmap(b, null, RectF(left, top, left + dw, top + dh), paint)
+                val save = canvas.save()
+        canvas.clipRect(0f, 0f, w.toFloat(), h.toFloat())
+        if (layer.text != null) {
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.BLACK
+                textAlign = Paint.Align.CENTER
+                textSize = 42f * layer.zoom
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            val x = w / 2f + layer.x * w
+            val y = h / 2f + layer.y * h - (textPaint.ascent() + textPaint.descent()) / 2f
+            canvas.drawText(layer.text, x, y, textPaint)
+        } else {
+            val b = layer.bitmap
+            val fit = if (layer.crop) max(w.toFloat() / b.width, h.toFloat() / b.height) else min(w.toFloat() / b.width, h.toFloat() / b.height)
+            val dw = b.width * fit * layer.zoom; val dh = b.height * fit * layer.zoom
+            val left = (w - dw) / 2f + layer.x * w; val top = (h - dh) / 2f + layer.y * h
+            canvas.drawBitmap(b, null, RectF(left, top, left + dw, top + dh), paint)
+        }
         canvas.restoreToCount(save)
     }
     return result
