@@ -30,18 +30,6 @@ android {
         buildConfig = true
     }
 
-    // Use the persistent key when repository secrets are configured.
-    // Otherwise Android's standard debug key signs the preview APK.
-    val stableKeystorePath = System.getenv("LABELS_KEYSTORE_FILE")
-    if (!stableKeystorePath.isNullOrBlank()) {
-        signingConfigs.create("stable") {
-            storeFile = file(stableKeystorePath)
-            storePassword = System.getenv("LABELS_KEYSTORE_PASSWORD") ?: ""
-            keyAlias = "labelskey"
-            keyPassword = System.getenv("LABELS_KEYSTORE_PASSWORD") ?: ""
-        }
-        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("stable")
-    }
 }
 
 dependencies {
