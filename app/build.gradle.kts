@@ -10,7 +10,7 @@ android {
         applicationId = "com.labels.app"
         minSdk = 23
         targetSdk = 35
-        val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "60").toInt()
+        val buildNumber = file("../build-number.txt").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: (System.getenv("GITHUB_RUN_NUMBER") ?: "60").toInt()
         versionCode = buildNumber
         versionName = "0.$buildNumber"
     }
