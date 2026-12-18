@@ -10,15 +10,16 @@ android {
         applicationId = "com.labels.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 56
-        versionName = "0.59"
+        val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "60").toInt()
+        versionCode = buildNumber
+        versionName = "0.$buildNumber"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
     implementation(files("libs/BixolonLabelPrinterLibrary_V2.1.3.jar"))
