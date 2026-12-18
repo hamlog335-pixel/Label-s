@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -54,6 +56,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private data class StickerSize(val label: String, val width: Int, val height: Int)
 private val sizes = listOf(
@@ -93,7 +98,7 @@ private fun LabelsApp() {
     var formPurchase by remember { mutableStateOf("") }
     var formRetail by remember { mutableStateOf("") }
     var recentItems by remember {
-        mutableStateOf(run {
+        mutableStateOf<List<RecentSticker>>(run {
             val saved = mutableListOf<RecentSticker>()
             try {
                 val raw = prefs.getString("recent_history", null)
@@ -306,106 +311,66 @@ private fun HomeScreen(
     onSettings: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(42.dp))
+            Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(38.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Label Sticker", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-                Text("Design • Customize • Print", fontSize = 12.sp, color = Color.Gray)
+                Text("Label Sticker", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                Text("Design • Customize • Print", fontSize = 11.sp, color = Color.Gray)
             }
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = navy) }
         }
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = navy)
-        ) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Create Your\nLabel Sticker", fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Design your own sticker\nand print it easily.", fontSize = 15.sp, color = Color.White)
-                Text("Select a label size below", fontSize = 13.sp, color = Color.White)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = navy)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Create Your Label Sticker", fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Choose a size below to create and print.", fontSize = 13.sp, color = Color.White)
+            }
+        }
+        Text("Choose Label Size", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            sizes.forEach { item ->
+                Card(onClick = { onSelect(item) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(item.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = navy)
+                        Text("mm", fontSize = 11.sp, color = Color.Gray)
+                    }
+                }
+            }
+        }
+        Card(onClick = onCustom, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Add, null, tint = navy, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Custom Size", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                    Text("Set your own width and height in mm", fontSize = 11.sp, color = Color.Gray)
+                }
+                Text("›", fontSize = 26.sp, color = navy)
             }
         }
         if (recentItems.isNotEmpty()) {
-            Text("Recent History", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-            recentItems.forEachIndexed { index, item ->
-                Card(
-                    onClick = { onRecent(item) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (index == 0) lightBlue else Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Size: ${item.sizeLabel} mm  •  Purchase: ${item.data.purchase}", fontSize = 12.sp, color = Color.Gray)
-                            Text("Tap to preview and print again", fontSize = 11.sp, color = Color.Gray)
+            Text("Recent History", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
+                items(recentItems) { item ->
+                    Card(onClick = { onRecent(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(26.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Size: ${item.sizeLabel} mm  •  Purchase: ${item.data.purchase}", fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Tap to preview and print again", fontSize = 10.sp, color = Color.Gray)
+                            }
+                            Text("›", fontSize = 26.sp, color = navy)
                         }
-                        Text("›", fontSize = 28.sp, color = navy)
                     }
                 }
             }
-        }
-        Text("Choose Label Size", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-        sizes.forEachIndexed { index, item ->
-            Card(
-                onClick = { onSelect(item) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = if (index == 2) Color.White else Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(item.label + " mm", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-                        Text(
-                            when (index) {
-                                0 -> "Automatic Price Sticker"
-                                1 -> "Automatic Price Sticker"
-                                else -> "Coming Soon"
-                            },
-                            fontSize = 12.sp, color = Color.Gray
-                        )
-                    }
-                    Text("›", fontSize = 30.sp, color = navy)
-                }
-            }
-        }
-        Card(
-            onClick = onCustom,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Add, null, tint = navy, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Custom", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-                    Text("Set your own label width and height", fontSize = 12.sp, color = Color.Gray)
-                }
-                Text("›", fontSize = 30.sp, color = navy)
-            }
-        }
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = lightBlue)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Bluetooth, null, tint = navy, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Connect your Bluetooth label printer from Settings.", fontSize = 12.sp, color = Color(0xFF17233D))
-            }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -712,6 +677,21 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     var cutting by remember { mutableStateOf(prefs.getString("cutting_option", "Tear off") ?: "Tear off") }
     var keepConnection by remember { mutableStateOf(prefs.getString("connection_option", "Enable keep connection") ?: "Enable keep connection") }
     var saved by remember { mutableStateOf(false) }
+    var printerConnected by remember { mutableStateOf(LabelsPrinterManager.isConnected()) }
+    var printerDisplayName by remember { mutableStateOf(LabelsPrinterManager.connectedName) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (!LabelsPrinterManager.isConnected()) {
+                try {
+                    withContext(Dispatchers.IO) { LabelsPrinterManager.reconnectSaved(context) }
+                } catch (_: Exception) { }
+            }
+            printerConnected = LabelsPrinterManager.isConnected()
+            printerDisplayName = LabelsPrinterManager.connectedName
+            delay(5000)
+        }
+    }
 
     fun persist() {
         prefs.edit()
@@ -748,9 +728,10 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
                 Column(Modifier.weight(1f)) {
                     Text("Bluetooth printer", fontWeight = FontWeight.Bold)
                     Text(
-                        LabelsPrinterManager.connectedName?.let { "Connected: $it" }
-                            ?: "Printer is not connected",
-                        color = Color.Gray, fontSize = 13.sp
+                        if (printerConnected) "Online: ${printerDisplayName ?: "Printer connected"}" else "Offline: Printer not connected",
+                        color = if (printerConnected) Color(0xFF15803D) else Color(0xFFDC2626),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text("Open", color = navy)
