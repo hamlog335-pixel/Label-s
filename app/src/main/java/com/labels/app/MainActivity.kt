@@ -261,7 +261,7 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                 Box(Modifier.padding(22.dp), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
             }
         }
-        Text("Code: ${data.code}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy, fontWeight = FontWeight.SemiBold)
+        Text("Code: ${data.code.toDigitGroups()}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy, fontWeight = FontWeight.SemiBold)
         status?.let { Text(it, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Color(0xFF15803D), fontSize = 12.sp, textAlign = TextAlign.Center) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { preview = true }, modifier = Modifier.weight(1.25f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Print") }
@@ -292,7 +292,7 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                             Text("Print Label", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
                             Text("Review your label before printing", fontSize = 12.sp, color = Color.Gray)
                         }
-                        TextButton(enabled = !printing, onClick = { preview = false }) { Text("Close") }
+                        Button(enabled = !printing, onClick = { preview = false }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) { Text("Close") }
                     }
                     Card(
                         Modifier.fillMaxWidth(),
@@ -308,8 +308,8 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                     Text("Number of copies", fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         OutlinedButton(
-                            onClick = { quantityText = ((quantityText.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() },
-                            enabled = !printing && (quantityText.toIntOrNull() ?: 1) > 1,
+                            onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) - 1).coerceAtLeast(1).toString() },
+                            enabled = !printing && (quantityText.toIntOrNull() ?: 0) > 1,
                             modifier = Modifier.height(58.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) { Icon(Icons.Default.Remove, contentDescription = "Decrease copies") }
@@ -321,11 +321,10 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = navy),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             enabled = !printing,
-                            placeholder = { Text("1") }
                         )
                         OutlinedButton(
-                            onClick = { quantityText = ((quantityText.toIntOrNull() ?: 1) + 1).coerceAtMost(999).toString() },
-                            enabled = !printing && (quantityText.toIntOrNull() ?: 1) < 999,
+                            onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() },
+                            enabled = !printing && (quantityText.toIntOrNull() ?: 0) < 999,
                             modifier = Modifier.height(58.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) { Icon(Icons.Default.Add, contentDescription = "Increase copies") }
@@ -408,6 +407,8 @@ private fun GeneratedSticker(size: StickerSize, data: LabelData, style: LabelSty
     )
 }
 
+private fun String.toDigitGroups(): String = this.map { it.toString() }.joinToString(" ")
+
 internal fun createStickerBitmap(
     widthMm: Int,
     heightMm: Int,
@@ -419,39 +420,77 @@ internal fun createStickerBitmap(
     barcodeHeight: Float,
     codeSize: Float
 ): android.graphics.Bitmap {
+    // Render at the printer's native 203 dpi. Text is antialiased; barcode modules
+    // are drawn as hard black rectangles so they remain crisp when printed.
     val dpi = 203f
     val width = (widthMm / 25.4f * dpi).toInt().coerceAtLeast(1)
     val height = (heightMm / 25.4f * dpi).toInt().coerceAtLeast(1)
     val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.WHITE)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+
+    val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG).apply {
         color = android.graphics.Color.BLACK
         textAlign = android.graphics.Paint.Align.CENTER
         typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        isFilterBitmap = false
     }
     val shortSide = minOf(width, height).toFloat()
-    paint.textSize = (shortSide * 0.13f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.19f)
-    val maxNameWidth = width * 0.94f
-    if (paint.measureText(name) > maxNameWidth && name.isNotEmpty()) {
-        paint.textSize *= maxNameWidth / paint.measureText(name)
+    val maxTextWidth = width * 0.94f
+
+    textPaint.textSize = (shortSide * 0.13f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.19f)
+    if (name.isNotEmpty() && textPaint.measureText(name) > maxTextWidth) {
+        textPaint.textSize *= maxTextWidth / textPaint.measureText(name)
     }
-    canvas.drawText(name, width / 2f, height * 0.19f, paint)
-    paint.textSize = (shortSide * 0.10f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.17f)
-    canvas.drawText("MRP $retail", width / 2f, height * 0.39f, paint)
+    canvas.drawText(name, width / 2f, height * 0.19f, textPaint)
+
+    textPaint.textSize = (shortSide * 0.10f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.17f)
+    val priceText = "MRP $retail"
+    if (textPaint.measureText(priceText) > maxTextWidth) {
+        textPaint.textSize *= maxTextWidth / textPaint.measureText(priceText)
+    }
+    canvas.drawText(priceText, width / 2f, height * 0.39f, textPaint)
+
+    // Keep the machine-readable barcode payload unchanged (no spaces).
     val barcodeWidth = (width * 0.90f).toInt().coerceAtLeast(80)
-    val barcodeH = (height * 0.32f * (barcodeHeight / 28f)).toInt().coerceIn(12, (height * 0.40f).toInt().coerceAtLeast(12))
-    val matrix = com.google.zxing.MultiFormatWriter().encode(code, com.google.zxing.BarcodeFormat.CODE_128, barcodeWidth, barcodeH)
-    val bars = android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888)
-    for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
-        bars.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    val barcodeH = (height * 0.34f * (barcodeHeight / 28f)).toInt()
+        .coerceIn(12, (height * 0.40f).toInt().coerceAtLeast(12))
+    val hints = mapOf(com.google.zxing.EncodeHintType.MARGIN to 8)
+    val matrix = com.google.zxing.MultiFormatWriter().encode(
+        code, com.google.zxing.BarcodeFormat.CODE_128, barcodeWidth, barcodeH, hints
+    )
+    val barcodeTop = height * 0.48f
+    val barcodeDisplayHeight = height * 0.36f
+    val left = (width - matrix.width) / 2f
+    val modulePaint = android.graphics.Paint().apply {
+        color = android.graphics.Color.BLACK
+        style = android.graphics.Paint.Style.FILL
+        isAntiAlias = false
+        isFilterBitmap = false
+        isDither = false
     }
-    val top = height * 0.48f
-    val bottom = height * 0.84f
-    canvas.drawBitmap(bars, null, android.graphics.RectF(width * 0.05f, top, width * 0.95f, bottom), null)
-    bars.recycle()
-    paint.textSize = (shortSide * 0.075f * (codeSize / 8f)).coerceIn(7f, shortSide * 0.12f)
-    canvas.drawText(code, width / 2f, height * 0.97f, paint)
+    // Draw contiguous module runs directly; do not rescale a soft bitmap.
+    for (x in 0 until matrix.width) {
+        var y = 0
+        while (y < matrix.height) {
+            if (matrix[x, y]) {
+                val runStart = y
+                while (y < matrix.height && matrix[x, y]) y++
+                val top = barcodeTop + runStart.toFloat() / matrix.height * barcodeDisplayHeight
+                val bottom = barcodeTop + y.toFloat() / matrix.height * barcodeDisplayHeight
+                canvas.drawRect(left + x, top, left + x + 1f, bottom, modulePaint)
+            } else {
+                y++
+            }
+        }
+    }
+
+    val humanCode = code.toDigitGroups()
+    textPaint.textSize = (shortSide * 0.075f * (codeSize / 8f)).coerceIn(7f, shortSide * 0.12f)
+    if (textPaint.measureText(humanCode) > maxTextWidth) {
+        textPaint.textSize *= maxTextWidth / textPaint.measureText(humanCode)
+    }
+    canvas.drawText(humanCode, width / 2f, height * 0.97f, textPaint)
     return bitmap
 }
 
