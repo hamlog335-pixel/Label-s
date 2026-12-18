@@ -42,6 +42,81 @@ object LabelsPrinterManager {
         context.getSharedPreferences("labels_printer", 0).edit().putString("printer_address", device.address).apply()
         return true
     }
+    fun printSticker(
+        context: android.content.Context,
+        widthMm: Int,
+        heightMm: Int,
+        name: String,
+        purchase: String,
+        retail: String,
+        code: String,
+        copies: Int
+    ): String {
+        var sdk = printer
+        if (sdk == null || !isConnected()) throw IllegalStateException("پہلے بلوٹوتھ پرنٹر منسلک کریں")
+        val dpi = 203f
+        val w = (widthMm / 25.4f * dpi).toInt().coerceAtLeast(1)
+        val h = (heightMm / 25.4f * dpi).toInt().coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = android.graphics.Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.BLACK
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            val shortSide = minOf(w, h).toFloat()
+            paint.textSize = (shortSide * 0.13f).coerceAtLeast(12f)
+            canvas.drawText(name, w / 2f, h * 0.20f, paint)
+            paint.textSize = (shortSide * 0.09f).coerceAtLeast(10f)
+            canvas.drawText("MRP $retail", w / 2f, h * 0.39f, paint)
+            paint.textSize = (shortSide * 0.075f).coerceAtLeast(9f)
+            canvas.drawText("Purchase $purchase", w / 2f, h * 0.53f, paint)
+            val matrix = com.google.zxing.MultiFormatWriter().encode(code, com.google.zxing.BarcodeFormat.CODE_128, (w * 0.90f).toInt().coerceAtLeast(100), (h * 0.25f).toInt().coerceAtLeast(35))
+            val barBmp = android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888)
+            for (x in 0 until matrix.width) for (y in 0 until matrix.height) barBmp.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            canvas.drawBitmap(barBmp, null, android.graphics.RectF(w * 0.05f, h * 0.61f, w * 0.95f, h * 0.87f), null)
+            barBmp.recycle()
+            paint.textSize = (shortSide * 0.07f).coerceAtLeast(8f)
+            canvas.drawText(code.chunked(2).joinToString(" "), w / 2f, h * 0.97f, paint)
+
+            val prefs = context.getSharedPreferences("labels_app_settings", 0)
+            val speed = when (prefs.getString("print_speed", "4.0")) {
+                "2.5" -> BixolonLabelPrinter.SPEED_25IPS
+                "3.0" -> BixolonLabelPrinter.SPEED_30IPS
+                "5.0" -> BixolonLabelPrinter.SPEED_50IPS
+                "6.0" -> BixolonLabelPrinter.SPEED_60IPS
+                else -> BixolonLabelPrinter.SPEED_40IPS
+            }
+            val media = when (prefs.getString("media_type", "GAP")) {
+                "Continuous" -> BixolonLabelPrinter.MEDIA_TYPE_CONTINUOUS
+                "Black Mark" -> BixolonLabelPrinter.MEDIA_TYPE_BLACK_MARK
+                else -> BixolonLabelPrinter.MEDIA_TYPE_GAP
+            }
+            val type = if (prefs.getString("sensor_type", "Direct Thermal") == "Thermal Transfer") BixolonLabelPrinter.PRINTING_TYPE_THERMAL_TRANSFER else BixolonLabelPrinter.PRINTING_TYPE_DIRECT_THERMAL
+            val margins = (prefs.getString("print_margin", "0:0") ?: "0:0").split(":")
+            sdk.setOrientation(if (prefs.getString("print_direction", "Top to bottom") == "Bottom to top") BixolonLabelPrinter.ORIENTATION_BOTTOM_TO_TOP else BixolonLabelPrinter.ORIENTATION_TOP_TO_BOTTOM)
+            sdk.setPrintingType(type)
+            sdk.setSpeed(speed)
+            sdk.setDensity(prefs.getInt("print_density", 14).coerceIn(0, 20))
+            sdk.setMargin(margins.getOrNull(0)?.toIntOrNull() ?: 0, margins.getOrNull(1)?.toIntOrNull() ?: 0)
+            sdk.setOffset((prefs.getString("printer_offset", "1") ?: "1").toIntOrNull() ?: 1)
+            sdk.setCutterPosition((prefs.getString("tear_offset", "1") ?: "1").toIntOrNull() ?: 1)
+            sdk.clearBuffer()
+            sdk.setWidth(w)
+            sdk.setLength(h, 0, media, 0)
+            val drawResult = sdk.drawBitmap(bitmap, 0, 0, w, h, true)
+            if (drawResult != 0) throw IllegalStateException("لیبل تیار نہیں ہو سکا: $drawResult")
+            sdk.setAutoCutter(prefs.getString("cutting_option", "Tear off") == "Cut", prefs.getInt("auto_counting", 1).coerceAtLeast(1))
+            val printResult = sdk.print(prefs.getInt("print_sets", 1).coerceIn(1, 999), copies.coerceIn(1, 999))
+            if (printResult != 0) throw IllegalStateException("پرنٹ کمانڈ ناکام: $printResult")
+            return "$copies اسٹیکر پرنٹ کی کمانڈ بھیج دی گئی"
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
 }
 
 @Composable
