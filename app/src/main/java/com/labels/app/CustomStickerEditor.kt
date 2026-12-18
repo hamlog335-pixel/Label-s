@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -75,9 +77,9 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     val options = BitmapFactory.Options().apply { inSampleSize = sample }
                     val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                     if (bitmap != null) {
-                    layers.add(EditorLayer(bitmap))
-                    selectedLayer = layers.lastIndex
-                    status = null
+                        layers.add(EditorLayer(bitmap))
+                        selectedLayer = layers.lastIndex
+                        status = null
                     } else status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
                 }
             } catch (e: Exception) { status = "تصویر لوڈ نہیں ہوئی: " + (e.message ?: "نامعلوم خرابی") }
@@ -88,91 +90,165 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     val height = heightText.toIntOrNull()?.coerceIn(1, 200) ?: 50
     val selected = layers.getOrNull(selectedLayer)
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Editor", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765E8))
-            TextButton(onClick = { showResize = true }) { Text("Resize") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Text("Editor", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765E8))
+            TextButton(onClick = { showResize = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Resize") }
         }
-        Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth().height(24.dp), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+
+        // The sticker preview occupies a stable, independent area. Adding controls or images
+        // never changes the preview's alignment or causes the sticker frame to jump.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val ratio = width.toFloat() / height.toFloat().coerceAtLeast(1f)
+            val frameWidth = minOf(maxWidth, maxHeight * ratio)
+            val frameHeight = frameWidth / ratio
             BoxWithConstraints(
-                Modifier.fillMaxWidth().aspectRatio(width.toFloat() / height.toFloat().coerceAtLeast(1f))
-                    .background(Color.White).border(1.dp, Color(0xFF9AA7B8), RoundedCornerShape(2.dp))
+                Modifier.size(frameWidth, frameHeight)
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFF9AA7B8), RoundedCornerShape(3.dp))
             ) {
-                val boxWidth = constraints.maxWidth.toFloat()
-                val boxHeight = constraints.maxHeight.toFloat()
+                val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                 layers.forEachIndexed { index, layer ->
                     Image(
                         bitmap = layer.bitmap.asImageBitmap(),
                         contentDescription = "Sticker image " + (index + 1),
                         contentScale = if (layer.crop) ContentScale.Crop else ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            scaleX = layer.zoom; scaleY = layer.zoom
-                            translationX = layer.x * boxWidth; translationY = layer.y * boxHeight
-                        }
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = layer.zoom
+                                scaleY = layer.zoom
+                                translationX = layer.x * canvasWidth
+                                translationY = layer.y * canvasHeight
+                            }
+                            .then(
+                                if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
+                                    detectDragGestures { change, dragAmount ->
+                                        change.consume()
+                                        val current = layers.getOrNull(index) ?: return@detectDragGestures
+                                        val nextX = (current.x + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                                        val nextY = (current.y + dragAmount.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                                        layers[index] = current.copy(x = nextX, y = nextY)
+                                    }
+                                } else Modifier
+                            )
                     )
                 }
-                if (layers.isEmpty()) {
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Collections, null, tint = Color.LightGray, modifier = Modifier.size(42.dp))
-                        Text("Select image from gallery", color = Color.Gray, fontSize = 12.sp)
-                    }
-                }
             }
         }
+
         if (layers.isNotEmpty()) {
-            Text("Select image to edit", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                layers.forEachIndexed { index, layer ->
-                    FilterChip(selected = selectedLayer == index, onClick = { selectedLayer = index }, label = { Text("Image " + (index + 1)) })
+            Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("تصویر:", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    layers.forEachIndexed { index, _ ->
+                        FilterChip(
+                            selected = selectedLayer == index,
+                            onClick = { selectedLayer = index },
+                            label = { Text("Image " + (index + 1), fontSize = 11.sp) },
+                            modifier = Modifier.height(32.dp)
+                        )
+                    }
                 }
             }
+        } else {
+            Spacer(Modifier.height(38.dp))
         }
-        OutlinedButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Collections, null); Spacer(Modifier.width(5.dp)); Text("Gallery سے تصویر منتخب کریں")
+
+        OutlinedButton(
+            onClick = { gallery.launch("image/*") },
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
+            shape = RoundedCornerShape(11.dp)
+        ) {
+            Icon(Icons.Default.Collections, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("گیلری سے تصویر منتخب کریں", fontSize = 13.sp)
         }
+
         if (selected != null) {
-            Card(Modifier.fillMaxWidth().padding(top = 7.dp).heightIn(max = 230.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Position", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1f)) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x - 0.04f).coerceAtLeast(-1f)) }) { Icon(Icons.Default.ArrowBack, "Move left") }
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x + 0.04f).coerceAtMost(1f)) }) { Icon(Icons.Default.ArrowForward, "Move right") }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y + 0.04f).coerceAtMost(1f)) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
+            Card(
+                Modifier.fillMaxWidth().padding(top = 5.dp),
+                shape = RoundedCornerShape(13.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F7FC))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Text("پوزیشن", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowUpward, "Move up", tint = Color(0xFF1765E8)) }
+                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowBack, "Move left", tint = Color(0xFF1765E8)) }
+                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowForward, "Move right", tint = Color(0xFF1765E8)) }
+                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowDownward, "Move down", tint = Color(0xFF1765E8)) }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.ZoomOut, null, tint = Color(0xFF1765E8))
+                        Icon(Icons.Default.ZoomOut, null, tint = Color(0xFF1765E8), modifier = Modifier.size(18.dp))
                         Slider(value = selected.zoom, onValueChange = { layers[selectedLayer] = selected.copy(zoom = it) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
-                        Icon(Icons.Default.ZoomIn, null, tint = Color(0xFF1765E8))
+                        Icon(Icons.Default.ZoomIn, null, tint = Color(0xFF1765E8), modifier = Modifier.size(18.dp))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { layers[selectedLayer] = selected.copy(crop = !selected.crop) }, modifier = Modifier.weight(1f)) {
-                            Text(if (selected.crop) "Fit image" else "Crop / Fill")
-                        }
-                        OutlinedButton(onClick = {
-                            if (!selected.bitmap.isRecycled) selected.bitmap.recycle()
-                            layers.removeAt(selectedLayer); selectedLayer = (selectedLayer - 1).coerceAtLeast(0)
-                        }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Delete, null); Text("Remove") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(
+                            onClick = { layers[selectedLayer] = selected.copy(crop = !selected.crop) },
+                            modifier = Modifier.weight(1f).height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text(if (selected.crop) "Fit" else "Crop", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                if (selectedLayer < layers.lastIndex) {
+                                    val item = layers.removeAt(selectedLayer)
+                                    layers.add(selectedLayer + 1, item)
+                                    selectedLayer += 1
+                                }
+                            },
+                            enabled = selectedLayer < layers.lastIndex,
+                            modifier = Modifier.weight(1f).height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                        ) { Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(15.dp)); Text("آگے", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                if (selectedLayer > 0) {
+                                    val item = layers.removeAt(selectedLayer)
+                                    layers.add(selectedLayer - 1, item)
+                                    selectedLayer -= 1
+                                }
+                            },
+                            enabled = selectedLayer > 0,
+                            modifier = Modifier.weight(1f).height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                        ) { Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(15.dp)); Text("پیچھے", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                if (!selected.bitmap.isRecycled) selected.bitmap.recycle()
+                                layers.removeAt(selectedLayer)
+                                selectedLayer = (selectedLayer - 1).coerceAtLeast(0)
+                            },
+                            modifier = Modifier.weight(1f).height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                        ) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(15.dp)); Text("ہٹائیں", fontSize = 11.sp) }
                     }
                 }
             }
+        } else {
+            Spacer(Modifier.height(5.dp))
         }
-        status?.let { Text(it, color = Color(0xFFB42318), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
-        Button(onClick = {
-            if (layers.isEmpty()) status = "Please select an image first."
-            else try {
-                previewBitmap = renderEditorBitmap(layers.toList(), width, height)
-                quantity = "1"; preview = true; status = null
-            } catch (e: Exception) { status = e.message ?: "Could not prepare preview." }
-        }, enabled = layers.isNotEmpty() && !printing, modifier = Modifier.fillMaxWidth().padding(top = 7.dp).height(50.dp), shape = RoundedCornerShape(13.dp)) {
-            Text("Print", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
+
+        status?.let { Text(it, color = Color(0xFFB42318), fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp)) }
+        Button(
+            onClick = {
+                if (layers.isEmpty()) status = "Please select an image first."
+                else try {
+                    previewBitmap = renderEditorBitmap(layers.toList(), width, height)
+                    quantity = "1"
+                    preview = true
+                    status = null
+                } catch (e: Exception) { status = e.message ?: "Could not prepare preview." }
+            },
+            enabled = layers.isNotEmpty() && !printing,
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(44.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) { Text("Print", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 
     if (showResize) {
