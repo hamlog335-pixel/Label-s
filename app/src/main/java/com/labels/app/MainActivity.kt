@@ -64,7 +64,7 @@ import kotlinx.coroutines.withContext
 private data class StickerSize(val label: String, val width: Int, val height: Int)
 private val sizes = listOf(
     StickerSize("30 × 19", 30, 19),
-    StickerSize("28 × 38", 28, 38)
+    StickerSize("38 × 28", 38, 28)
 )
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
 private data class RecentSticker(val data: LabelData, val width: Int, val height: Int) { val sizeLabel: String get() = "$width × $height" }
@@ -85,6 +85,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.rgb(234, 242, 255)
+        window.navigationBarColor = android.graphics.Color.rgb(247, 249, 253)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         setContent { LabelsApp() }
     }
 }
@@ -134,17 +140,19 @@ private fun LabelsApp() {
     var settings by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf(LabelStyle()) }
     var showPrinterDialog by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
     var printerName by remember { mutableStateOf(LabelsPrinterManager.connectedName) }
     var showCustomDialog by remember { mutableStateOf(false) }
     var customWidth by remember { mutableStateOf("30") }
     var customHeight by remember { mutableStateOf("19") }
 
-    BackHandler(enabled = screen != "home" || settings) {
+    BackHandler(enabled = true) {
         if (settings) settings = false
         else when (screen) {
             "result" -> screen = "form"
             "form" -> { screen = "home"; selected = null }
             "recent" -> screen = "home"
+            "home" -> showExitDialog = true
             else -> screen = "home"
         }
     }
@@ -274,6 +282,34 @@ private fun LabelsApp() {
                         }) { Text("Continue") }
                     },
                     dismissButton = { TextButton(onClick = { showCustomDialog = false }) { Text("Cancel") } }
+                )
+            }
+            if (showExitDialog) {
+                AlertDialog(
+                    onDismissRequest = { showExitDialog = false },
+                    containerColor = lightBlue,
+                    titleContentColor = Color.Black,
+                    textContentColor = Color.Black,
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text("Exit Labels?", fontWeight = FontWeight.Bold) },
+                    text = { Text("Do you want to close the app?") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showExitDialog = false
+                                (context as? ComponentActivity)?.finish()
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = navy, contentColor = Color.White)
+                        ) { Text("Exit", fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        OutlinedButton(
+                            onClick = { showExitDialog = false },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = navy)
+                        ) { Text("Cancel", fontWeight = FontWeight.Bold) }
+                    }
                 )
             }
             if (showPrinterDialog) {
@@ -571,7 +607,7 @@ private fun GeneratedSticker(size: StickerSize, data: LabelData, style: LabelSty
     Image(
         bitmap = bitmap.asImageBitmap(),
         contentDescription = "Sticker preview",
-        modifier = Modifier.fillMaxWidth().aspectRatio(ratio),
+        modifier = Modifier.fillMaxWidth().aspectRatio(ratio).padding(0.dp),
         contentScale = ContentScale.FillBounds
     )
 }
