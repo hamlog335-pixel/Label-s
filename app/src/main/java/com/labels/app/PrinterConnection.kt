@@ -5,6 +5,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothAdapter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -59,10 +61,15 @@ object LabelsPrinterManager {
         ) throw SecurityException("Bluetooth permission is required")
         if (!bluetoothAdapter().isEnabled) throw IllegalStateException("Turn on Bluetooth")
         val sdk = try {
-            BixolonLabelPrinter(context.applicationContext)
+            // BIXOLON SDK uses its Handler/Looper message queue for connection events.
+            BixolonLabelPrinter(
+                context.applicationContext,
+                Handler(Looper.getMainLooper()),
+                null
+            )
         } catch (error: Throwable) {
             throw IllegalStateException(
-                "BIXOLON SDK could not start: ${error.message ?: error.javaClass.simpleName}. Check that the SDK native library is installed.",
+                "BIXOLON SDK could not start: ${error.message ?: error.javaClass.simpleName}. Check the SDK JAR and required native libraries.",
                 error
             )
         }
@@ -75,9 +82,29 @@ object LabelsPrinterManager {
                 error
             )
         }
-        if (!sdk.isConnected()) {
+
+        // Bluetooth connection is asynchronous in the BIXOLON SDK.
+        // Do not check isConnected immediately after connect(), or the app
+        // can disconnect before the SDK finishes its connection handshake.
+        var connected = false
+        for (attempt in 0 until 60) {
+            if (try { sdk.isConnected() } catch (_: Throwable) { false }) {
+                connected = true
+                break
+            }
+            try {
+                Thread.sleep(250)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        if (!connected) {
             try { sdk.disconnect() } catch (_: Throwable) { }
-            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "Could not connect to the printer. Confirm the printer is paired and Bluetooth is enabled.")
+            val detail = result?.takeIf { it.isNotBlank() }
+            throw IllegalStateException(
+                detail ?: "Bluetooth connection timed out. Make sure the printer is paired, switched on, and supports Bluetooth Classic."
+            )
         }
         val oldPrinter = printer
         printer = sdk
