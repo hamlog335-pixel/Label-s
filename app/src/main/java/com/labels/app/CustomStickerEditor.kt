@@ -82,7 +82,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     var cropBottom by remember { mutableFloatStateOf(1f) }
     var imageRotation by remember { mutableFloatStateOf(0f) }
     var showOpenDesign by remember { mutableStateOf(false) }
-    var showGrid by remember { mutableStateOf(true) }
     var savedDesigns by remember { mutableStateOf<List<File>>(emptyList()) }
     LaunchedEffect(initialDesignPath, initialImagePath) {
         try {
@@ -159,9 +158,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             OutlinedButton(onClick = { showResize = true }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
                 Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Size", fontSize = 12.sp)
             }
-            OutlinedButton(onClick = { showGrid = !showGrid }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(3.dp), shape = RoundedCornerShape(10.dp)) {
-                Text(if (showGrid) "Grid On" else "Grid Off", fontSize = 11.sp, color = Color(0xFF1765A8))
-            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30 to 19, 38 to 28, 50 to 50).forEach { preset ->
@@ -196,8 +192,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     .background(Color.White)
                     .border(
                         width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) 2.dp else 1.dp,
-                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
-                        shape = RoundedCornerShape(3.dp)
+                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020)
                     )
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -238,20 +233,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                 translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
                             }.then(dragModifier)
                         )
-                    }
-                }
-                if (showGrid) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val gridColor = Color(0x553B82F6)
-                        val guideColor = Color(0xCC1683E8)
-                        for (step in 1..3) {
-                            val x = size.width * step / 4f
-                            val y = size.height * step / 4f
-                            drawLine(gridColor, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
-                            drawLine(gridColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
-                        }
-                        drawLine(guideColor, androidx.compose.ui.geometry.Offset(size.width / 2f, 0f), androidx.compose.ui.geometry.Offset(size.width / 2f, size.height), 1.5.dp.toPx())
-                        drawLine(guideColor, androidx.compose.ui.geometry.Offset(0f, size.height / 2f), androidx.compose.ui.geometry.Offset(size.width, size.height / 2f), 1.5.dp.toPx())
                     }
                 }
             }
