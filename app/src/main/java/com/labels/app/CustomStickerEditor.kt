@@ -390,8 +390,12 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
         )
     }
     if (showOpenDesign) {
-        AlertDialog(onDismissRequest = { showOpenDesign = false }, title = { Text("Open saved design", color = Color(0xFF1765A8), fontWeight = FontWeight.Bold) },
-            colors = AlertDialogDefaults.colors(containerColor = Color(0xFFEAF5FF), titleContentColor = Color(0xFF1765A8), textContentColor = Color(0xFF243B53), iconContentColor = Color(0xFF1765A8)),
+        AlertDialog(onDismissRequest = { showOpenDesign = false },
+            title = { Text("Open saved design", color = Color(0xFF1765A8), fontWeight = FontWeight.Bold) },
+            containerColor = Color(0xFFEAF5FF),
+            titleContentColor = Color(0xFF1765A8),
+            textContentColor = Color(0xFF243B53),
+            iconContentColor = Color(0xFF1765A8),
             text = { Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                 if (savedDesigns.isEmpty()) Text("No saved designs yet.")
                 savedDesigns.forEach { file ->
