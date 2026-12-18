@@ -393,7 +393,7 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, on
         }
         Card(onClick = onEditorPage, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Edit, null, tint = navy, modifier = Modifier.size(26.dp))
+                Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Editor", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
@@ -670,7 +670,7 @@ internal fun createStickerBitmap(
     if (name.isNotEmpty() && textPaint.measureText(name) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(name)
     }
-    canvas.drawText(name, width / 2f, height * 0.22f, textPaint)
+    canvas.drawText(name, width / 2f, height * 0.225f, textPaint)
 
     // Move MRP a little closer to the barcode without touching its bars.
     textPaint.textSize = (shortSide * 0.13f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.19f)
@@ -838,11 +838,30 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         }, modifier = Modifier.fillMaxWidth()) { Text("Save settings") }
         if (saved) Text("Settings saved on this device", color = Color(0xFF15803D), fontSize = 12.sp)
 
-        SettingsSectionTitle("Developer information")
-        Text("App name: Labels", color = Color.DarkGray)
-        Text("Developer: Ameer Bin Meer", color = Color.DarkGray)
-        Text("Version: ${BuildConfig.VERSION_NAME}", color = Color.DarkGray)
-        Spacer(Modifier.height(12.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(10.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text("Developer information", color = navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("App name", color = Color.Gray, fontSize = 11.sp)
+                    Text("Labels", color = Color.DarkGray, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Developer", color = Color.Gray, fontSize = 11.sp)
+                    Text("Ameer Bin Meer", color = Color.DarkGray, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Version", color = Color.Gray, fontSize = 11.sp)
+                    Text(BuildConfig.VERSION_NAME, color = Color.DarkGray, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         }
     }
 }
