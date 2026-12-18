@@ -224,21 +224,21 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
     var retail by remember { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-        TopBar("نیا اسٹیکر", onBack = onBack)
+        TopBar("New Label", onBack = onBack)
         Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = navy)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("نام") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(purchase, { purchase = it }, Modifier.fillMaxWidth(), label = { Text("پرچیز پرائس") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(purchase, { purchase = it }, Modifier.fillMaxWidth(), label = { Text("Purchase Price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(retail, { retail = it }, Modifier.fillMaxWidth(), label = { Text("ریٹیل پرائس / MRP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(retail, { retail = it }, Modifier.fillMaxWidth(), label = { Text("Retail Price / MRP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = { keyboard?.hide(); onGenerate(name.trim(), purchase.trim(), retail.trim()) },
             Modifier.fillMaxWidth().height(54.dp),
             enabled = name.isNotBlank() && purchase.isNotBlank() && retail.isNotBlank(),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("خودکار اسٹیکر بنائیں", fontSize = 16.sp) }
+        ) { Text("Generate Sticker", fontSize = 16.sp) }
     }
 }
 
@@ -284,14 +284,14 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
 private fun EditorScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onStyle: (LabelStyle) -> Unit) {
     var selectedPart by remember { mutableStateOf("name") }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        TopBar("اسٹیکر ایڈیٹر", onBack = onBack)
+        TopBar("Sticker Editor", onBack = onBack)
         Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             GeneratedSticker(size, data, style)
         }
-        Text("جس حصے کو تبدیل کرنا ہو اسے منتخب کریں", fontWeight = FontWeight.Bold, color = navy)
+        Text("Select an item to customize", fontWeight = FontWeight.Bold, color = navy)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("name" to "نام", "barcode" to "بارکوڈ", "code" to "کوڈ").forEach { (key, title) ->
+            listOf("name" to "Name", "barcode" to "Barcode", "code" to "Code").forEach { (key, title) ->
                 FilterChip(selected = selectedPart == key, onClick = { selectedPart = key }, label = { Text(title) })
             }
         }
@@ -302,21 +302,21 @@ private fun EditorScreen(size: StickerSize, data: LabelData, style: LabelStyle, 
                     "barcode" -> onStyle(style.copy(barcodeHeight = (style.barcodeHeight - 3f).coerceAtLeast(10f)))
                     else -> onStyle(style.copy(codeSize = (style.codeSize - 1f).coerceAtLeast(6f)))
                 }
-            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Remove, null); Text("چھوٹا") }
+            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Remove, null); Text("Smaller") }
             OutlinedButton(enabled = !style.isFixed, onClick = {
                 when (selectedPart) {
                     "name" -> onStyle(style.copy(nameSize = (style.nameSize + 1f).coerceAtMost(22f)))
                     "barcode" -> onStyle(style.copy(barcodeHeight = (style.barcodeHeight + 3f).coerceAtMost(60f)))
                     else -> onStyle(style.copy(codeSize = (style.codeSize + 1f).coerceAtMost(16f)))
                 }
-            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text("بڑا") }
+            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text("Larger") }
         }
         OutlinedButton(onClick = { onStyle(style.copy(isFixed = !style.isFixed)) }, modifier = Modifier.fillMaxWidth()) {
             Icon(if (style.isFixed) Icons.Default.Lock else Icons.Default.LockOpen, null)
-            Text(if (style.isFixed) "ترتیب فکس ہے — تبدیل کرنے کے لیے کھولیں" else "ترتیب فکس کریں")
+            Text(if (style.isFixed) "Layout locked — tap to unlock" else "Lock Layout")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("پرچیز پرائس دکھائیں")
+            Text("Show Purchase Price")
             Switch(checked = style.showPurchase, onCheckedChange = { onStyle(style.copy(showPurchase = it)) })
         }
         Spacer(Modifier.height(10.dp))
