@@ -64,20 +64,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, onBack: () -> U
     val context = LocalContext.current
     val layers = remember { mutableStateListOf<EditorLayer>() }
     var selectedLayer by remember { mutableIntStateOf(0) }
-    LaunchedEffect(initialDesignPath) {
-        if (!initialDesignPath.isNullOrBlank()) {
-            try {
-                val loaded = loadEditorDesign(context, File(initialDesignPath))
-                layers.clear()
-                layers.addAll(loaded.first)
-                widthText = loaded.second.first.toString()
-                heightText = loaded.second.second.toString()
-                selectedLayer = 0
-            } catch (e: Exception) {
-                status = e.message ?: "Could not open this recent design."
-            }
-        }
-    }
     var widthText by remember { mutableStateOf("50") }
     var heightText by remember { mutableStateOf("50") }
     var showResize by remember { mutableStateOf(false) }
@@ -97,6 +83,20 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, onBack: () -> U
     var imageRotation by remember { mutableFloatStateOf(0f) }
     var showOpenDesign by remember { mutableStateOf(false) }
     var savedDesigns by remember { mutableStateOf<List<File>>(emptyList()) }
+    LaunchedEffect(initialDesignPath) {
+        if (!initialDesignPath.isNullOrBlank()) {
+            try {
+                val loaded = loadEditorDesign(context, File(initialDesignPath))
+                layers.clear()
+                layers.addAll(loaded.first)
+                widthText = loaded.second.first.toString()
+                heightText = loaded.second.second.toString()
+                selectedLayer = 0
+            } catch (e: Exception) {
+                status = e.message ?: "Could not open this recent design."
+            }
+        }
+    }
     val undoStack = remember { mutableStateListOf<List<EditorLayer>>() }
     val redoStack = remember { mutableStateListOf<List<EditorLayer>>() }
     fun rememberUndo() { undoStack.add(layers.toList()); if (undoStack.size > 30) undoStack.removeAt(0); redoStack.clear() }
