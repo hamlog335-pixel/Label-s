@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -304,6 +305,7 @@ private fun LabelsApp() {
                                 }
                                 editorPrefs.edit().putString("items", next.toString()).apply()
                                 item.editorImagePath?.let { java.io.File(it).delete() }
+                                item.editorDesignPath?.let { java.io.File(it).delete() }
                             }
                         },
                         onEdit = { item ->
