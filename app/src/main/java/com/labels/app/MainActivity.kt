@@ -69,9 +69,9 @@ private val sizes = listOf(
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
 private data class RecentSticker(val data: LabelData, val width: Int, val height: Int) { val sizeLabel: String get() = "$width × $height" }
 private data class LabelStyle(
-    val nameSize: Float = 11f,
+    val nameSize: Float = 13f,
     val purchaseSize: Float = 8f,
-    val retailSize: Float = 13f,
+    val retailSize: Float = 15f,
     val barcodeHeight: Float = 28f,
     val codeSize: Float = 8f,
     val isFixed: Boolean = false
