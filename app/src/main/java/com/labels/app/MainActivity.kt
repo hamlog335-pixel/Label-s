@@ -116,8 +116,10 @@ private fun LabelsApp() {
                         size = selected!!,
                         onBack = { screen = "home"; selected = null },
                         onGenerate = { name, purchase, retail ->
+                            // Build the barcode from today's date and the full purchase price.
+                            // ddMMyy always keeps day and month as two digits and updates automatically.
                             val datePart = SimpleDateFormat("ddMMyy", Locale.US).format(Date())
-                            val pricePart = retail.trim().toDoubleOrNull()?.toInt()?.coerceIn(0, 99)?.toString()?.padStart(2, '0') ?: "00"
+                            val pricePart = purchase.filter(Char::isDigit).ifBlank { "00" }
                             val code = datePart + pricePart
                             label = LabelData(name, purchase, retail, code)
                             screen = "result"
