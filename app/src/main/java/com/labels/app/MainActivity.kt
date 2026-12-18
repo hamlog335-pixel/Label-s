@@ -16,6 +16,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,7 +70,16 @@ private val sizes = listOf(
     StickerSize("38 × 28", 38, 28)
 )
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
-private data class RecentSticker(val data: LabelData, val width: Int, val height: Int) { val sizeLabel: String get() = "$width × $height" }
+private data class RecentSticker(
+    val data: LabelData,
+    val width: Int,
+    val height: Int,
+    val kind: String = "automatic",
+    val id: String = System.currentTimeMillis().toString(),
+    val editorImagePath: String? = null,
+    val editorDesignPath: String? = null,
+    val timestamp: Long = System.currentTimeMillis()
+) { val sizeLabel: String get() = "$width × $height" }
 private data class LabelStyle(
     val nameSize: Float = 14f,
     val purchaseSize: Float = 8f,
@@ -118,7 +129,9 @@ private fun LabelsApp() {
                         val height = item.optInt("height", 19)
                         saved.add(RecentSticker(
                             LabelData(item.optString("name"), item.optString("purchase"), item.optString("retail"), item.optString("code")),
-                            width, height
+                            width, height,
+                            id = item.optString("id", "auto_${i}_${item.optString("code")}"),
+                            timestamp = item.optLong("time", 0L)
                         ))
                     }
                 } else if (prefs.getBoolean("has_recent", false)) {
@@ -134,9 +147,31 @@ private fun LabelsApp() {
                     ))
                 }
             } catch (_: Exception) { }
-            saved
+            try {
+                val editorPrefs = context.getSharedPreferences("labels_editor_recent", 0)
+                val editorArray = org.json.JSONArray(editorPrefs.getString("items", "[]"))
+                for (i in 0 until editorArray.length()) {
+                    val item = editorArray.getJSONObject(i)
+                    val imagePath = item.optString("path").takeIf { it.isNotBlank() }
+                    if (imagePath != null) {
+                        val time = item.optLong("time", 0L)
+                        saved.add(RecentSticker(
+                            LabelData("Editor Design", "", "", imagePath),
+                            item.optInt("width", 50),
+                            item.optInt("height", 50),
+                            kind = "editor",
+                            id = "editor_$time",
+                            editorImagePath = imagePath,
+                            editorDesignPath = item.optString("designPath").takeIf { it.isNotBlank() },
+                            timestamp = time
+                        ))
+                    }
+                }
+            } catch (_: Exception) { }
+            saved.sortedByDescending { it.timestamp }
         })
     }
+    var editorDesignToOpen by remember { mutableStateOf<String?>(null) }
     var screen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf(LabelStyle()) }
@@ -192,10 +227,10 @@ private fun LabelsApp() {
                             val code = datePart + pricePart
                             val newLabel = LabelData(name, purchase, retail, code)
                             label = newLabel
-                            val recentEntry = RecentSticker(newLabel, selected!!.width, selected!!.height)
-                            recentItems = (listOf(recentEntry) + recentItems).take(20)
+                            val recentEntry = RecentSticker(newLabel, selected!!.width, selected!!.height, id = "auto_${System.currentTimeMillis()}")
+                            recentItems = (listOf(recentEntry) + recentItems).take(40)
                             val historyJson = org.json.JSONArray()
-                            recentItems.forEach { entry ->
+                            recentItems.filter { it.kind == "automatic" }.take(20).forEach { entry ->
                                 historyJson.put(org.json.JSONObject().apply {
                                     put("name", entry.data.name)
                                     put("purchase", entry.data.purchase)
@@ -203,6 +238,8 @@ private fun LabelsApp() {
                                     put("code", entry.data.code)
                                     put("width", entry.width)
                                     put("height", entry.height)
+                                    put("id", entry.id)
+                                    put("time", entry.timestamp)
                                 })
                             }
                             prefs.edit()
@@ -228,18 +265,65 @@ private fun LabelsApp() {
                         }
                     )
                     "recent" -> RecentScreen(
-                        recentItems = recentItems,
+                        recentItems = recentItems.sortedByDescending { it.timestamp },
                         onBack = { screen = "home" },
                         onRecent = { item ->
-                            selected = StickerSize(item.sizeLabel, item.width, item.height)
-                            label = item.data
-                            formName = item.data.name
-                            formPurchase = item.data.purchase
-                            formRetail = item.data.retail
-                            screen = "result"
+                            if (item.kind == "editor") {
+                                editorDesignToOpen = item.editorDesignPath
+                                screen = "editor"
+                            } else {
+                                selected = StickerSize(item.sizeLabel, item.width, item.height)
+                                label = item.data
+                                formName = item.data.name
+                                formPurchase = item.data.purchase
+                                formRetail = item.data.retail
+                                screen = "result"
+                            }
+                        },
+                        onDelete = { item ->
+                            recentItems = recentItems.filterNot { it.id == item.id }
+                            if (item.kind == "automatic") {
+                                val historyJson = org.json.JSONArray()
+                                recentItems.filter { it.kind == "automatic" }.take(20).forEach { entry ->
+                                    historyJson.put(org.json.JSONObject().apply {
+                                        put("name", entry.data.name); put("purchase", entry.data.purchase)
+                                        put("retail", entry.data.retail); put("code", entry.data.code)
+                                        put("width", entry.width); put("height", entry.height)
+                                        put("id", entry.id); put("time", entry.timestamp)
+                                    })
+                                }
+                                prefs.edit().putString("recent_history", historyJson.toString())
+                                    .putBoolean("has_recent", historyJson.length() > 0).apply()
+                            } else {
+                                val editorPrefs = context.getSharedPreferences("labels_editor_recent", 0)
+                                val array = org.json.JSONArray(editorPrefs.getString("items", "[]"))
+                                val next = org.json.JSONArray()
+                                for (i in 0 until array.length()) {
+                                    val entry = array.getJSONObject(i)
+                                    if (entry.optString("path") != item.editorImagePath) next.put(entry)
+                                }
+                                editorPrefs.edit().putString("items", next.toString()).apply()
+                                item.editorImagePath?.let { java.io.File(it).delete() }
+                            }
+                        },
+                        onEdit = { item ->
+                            if (item.kind == "editor") {
+                                editorDesignToOpen = item.editorDesignPath
+                                screen = "editor"
+                            } else {
+                                selected = StickerSize(item.sizeLabel, item.width, item.height)
+                                label = item.data
+                                formName = item.data.name
+                                formPurchase = item.data.purchase
+                                formRetail = item.data.retail
+                                screen = "result"
+                            }
                         }
                     )
-                    "editor" -> EditorScreen(onBack = { screen = "home" })
+                    "editor" -> EditorScreen(
+                        initialDesignPath = editorDesignToOpen,
+                        onBack = { editorDesignToOpen = null; screen = "home" }
+                    )
                     else -> HomeScreen(
                         onSelect = { selected = it; screen = "form" },
                         onCustom = { showCustomDialog = true },
@@ -407,12 +491,20 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, on
 }
 
 @Composable
-private fun EditorScreen(onBack: () -> Unit) {
-    CustomStickerEditorScreen(onBack = onBack)
+private fun EditorScreen(initialDesignPath: String? = null, onBack: () -> Unit) {
+    CustomStickerEditorScreen(initialDesignPath = initialDesignPath, onBack = onBack)
 }
 
 @Composable
-private fun RecentScreen(recentItems: List<RecentSticker>, onBack: () -> Unit, onRecent: (RecentSticker) -> Unit) {
+private fun RecentScreen(
+    recentItems: List<RecentSticker>,
+    onBack: () -> Unit,
+    onRecent: (RecentSticker) -> Unit,
+    onDelete: (RecentSticker) -> Unit,
+    onEdit: (RecentSticker) -> Unit
+) {
+    var actionItemId by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<RecentSticker?>(null) }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         TopBar("Recent History", onBack = onBack)
         if (recentItems.isEmpty()) {
@@ -421,23 +513,62 @@ private fun RecentScreen(recentItems: List<RecentSticker>, onBack: () -> Unit, o
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                items(recentItems) { item ->
-                    Card(onClick = { onRecent(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(26.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Size: ${item.sizeLabel} mm", fontSize = 11.sp, color = Color.Gray)
-                                Text("Purchase: ${item.data.purchase}  •  MRP: ${item.data.retail}", fontSize = 11.sp, color = Color.Gray)
-                                Text("Code: ${item.data.code}", fontSize = 10.sp, color = Color.Gray)
+                items(recentItems, key = { it.id }) { item ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().pointerInput(item.id) {
+                            detectTapGestures(
+                                onLongPress = { actionItemId = item.id },
+                                onTap = { if (actionItemId == item.id) actionItemId = null else onRecent(item) }
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (item.kind == "editor") "Editor • Size: ${item.sizeLabel} mm" else "Size: ${item.sizeLabel} mm", fontSize = 11.sp, color = Color.Gray)
+                                    if (item.kind == "automatic") {
+                                        Text("Purchase: ${item.data.purchase}  •  MRP: ${item.data.retail}", fontSize = 11.sp, color = Color.Gray)
+                                        Text("Code: ${item.data.code}", fontSize = 10.sp, color = Color.Gray)
+                                    }
+                                }
+                                Text("›", fontSize = 26.sp, color = navy)
                             }
-                            Text("›", fontSize = 26.sp, color = navy)
+                            if (actionItemId == item.id) {
+                                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { actionItemId = null; onEdit(item) }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp)); Text("Edit")
+                                    }
+                                    TextButton(onClick = { pendingDelete = item; actionItemId = null }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFB42318), modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp)); Text("Delete", color = Color(0xFFB42318))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+    pendingDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete item?") },
+            text = { Text("Are you sure you want to delete this item from Recent?") },
+            confirmButton = {
+                TextButton(onClick = { onDelete(item); pendingDelete = null }) { Text("Yes") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("No") }
+            }
+        )
     }
 }
 
