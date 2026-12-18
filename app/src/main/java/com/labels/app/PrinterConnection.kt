@@ -95,33 +95,10 @@ object LabelsPrinterManager {
                 throw IllegalStateException("Could not reconnect to the saved printer. Pair it again in Bluetooth settings.")
             }
         }
-        val dpi = 203f
-        val w = (widthMm / 25.4f * dpi).toInt().coerceAtLeast(1)
-        val h = (heightMm / 25.4f * dpi).toInt().coerceAtLeast(1)
-        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val w = (widthMm / 25.4f * 203f).toInt().coerceAtLeast(1)
+        val h = (heightMm / 25.4f * 203f).toInt().coerceAtLeast(1)
+        val bitmap = createStickerBitmap(widthMm, heightMm, name, retail, code, 11f, 13f, 28f, 8f)
         try {
-            val canvas = android.graphics.Canvas(bitmap)
-            canvas.drawColor(android.graphics.Color.WHITE)
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.BLACK
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-            }
-            val shortSide = minOf(w, h).toFloat()
-            paint.textSize = (shortSide * 0.13f).coerceAtLeast(12f)
-            canvas.drawText(name, w / 2f, h * 0.20f, paint)
-            paint.textSize = (shortSide * 0.09f).coerceAtLeast(10f)
-            canvas.drawText("MRP $retail", w / 2f, h * 0.39f, paint)
-            paint.textSize = (shortSide * 0.075f).coerceAtLeast(9f)
-            canvas.drawText("Purchase $purchase", w / 2f, h * 0.53f, paint)
-            val matrix = com.google.zxing.MultiFormatWriter().encode(code, com.google.zxing.BarcodeFormat.CODE_128, (w * 0.90f).toInt().coerceAtLeast(100), (h * 0.25f).toInt().coerceAtLeast(35))
-            val barBmp = android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888)
-            for (x in 0 until matrix.width) for (y in 0 until matrix.height) barBmp.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-            canvas.drawBitmap(barBmp, null, android.graphics.RectF(w * 0.05f, h * 0.61f, w * 0.95f, h * 0.87f), null)
-            barBmp.recycle()
-            paint.textSize = (shortSide * 0.07f).coerceAtLeast(8f)
-            canvas.drawText(code.chunked(2).joinToString(" "), w / 2f, h * 0.97f, paint)
-
             val prefs = context.getSharedPreferences("labels_app_settings", 0)
             val speed = when (prefs.getString("print_speed", "4.0")) {
                 "2.5" -> BixolonLabelPrinter.SPEED_25IPS
