@@ -62,6 +62,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     var showResize by remember { mutableStateOf(false) }
     var showTextEditor by remember { mutableStateOf(false) }
     var textDraft by remember { mutableStateOf("") }
+    var editingTextLayer by remember { mutableStateOf<Int?>(null) }
     var preview by remember { mutableStateOf(false) }
     var quantity by remember { mutableStateOf("1") }
     var printing by remember { mutableStateOf(false) }
@@ -183,6 +184,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             OutlinedButton(
                 onClick = {
                     textDraft = ""
+                    editingTextLayer = null
                     showTextEditor = true
                 },
                 modifier = Modifier.weight(1f).height(40.dp),
@@ -219,7 +221,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                             ) { Text(if (selected.crop) "Fit" else "Crop", fontSize = 11.sp) }
                         } else {
                             OutlinedButton(
-                                onClick = { textDraft = selected.text ?: ""; showTextEditor = true },
+                                onClick = { textDraft = selected.text ?: ""; editingTextLayer = selectedLayer; showTextEditor = true },
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Text("Edit Text", fontSize = 11.sp) }
@@ -298,9 +300,15 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     if (textDraft.isNotBlank()) {
-                        val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-                        layers.add(EditorLayer(bitmap = blank, text = textDraft))
-                        selectedLayer = layers.lastIndex
+                        val editIndex = editingTextLayer
+                        if (editIndex != null && editIndex in layers.indices && layers[editIndex].text != null) {
+                            layers[editIndex] = layers[editIndex].copy(text = textDraft)
+                            selectedLayer = editIndex
+                        } else {
+                            val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                            layers.add(EditorLayer(bitmap = blank, text = textDraft))
+                            selectedLayer = layers.lastIndex
+                        }
                     }
                     showTextEditor = false
                 }) { Text("Apply") }
