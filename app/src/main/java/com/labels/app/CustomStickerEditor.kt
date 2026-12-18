@@ -115,14 +115,22 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     val selected = layers.getOrNull(selectedLayer)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Editor", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765E8))
-            IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo") }
-            IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo") }
-            IconButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = "Design saved." } catch (e: Exception) { status = e.message ?: "Save failed." } }) { Icon(Icons.Default.Save, "Save") }
-            IconButton(onClick = { savedDesigns = File(context.filesDir, "editor_designs").listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() } ?: emptyList(); showOpenDesign = true }) { Icon(Icons.Default.FolderOpen, "Open") }
-            TextButton(onClick = { showResize = true }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Resize") }
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFF1765A8)) }
+            Text("Editor", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765A8))
+            IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo", tint = Color(0xFF1765A8)) }
+            IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo", tint = Color(0xFF1765A8)) }
+        }
+        Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = "Design saved." } catch (e: Exception) { status = e.message ?: "Save failed." } }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Default.Save, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Save", fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = { savedDesigns = File(context.filesDir, "editor_designs").listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() } ?: emptyList(); showOpenDesign = true }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Saved Folder", fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = { showResize = true }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Size", fontSize = 12.sp)
+            }
         }
         Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth().height(24.dp), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold)
 
@@ -206,9 +214,9 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(vertical = 4.dp),
                 shape = RoundedCornerShape(11.dp)
             ) {
-                Icon(Icons.Default.Collections, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Collections, null, modifier = Modifier.size(18.dp), tint = Color(0xFF1765A8))
                 Spacer(Modifier.width(6.dp))
-                Text("Image", fontSize = 13.sp)
+                Text("Image", fontSize = 13.sp, color = Color(0xFF1765A8))
             }
             OutlinedButton(
                 onClick = {
@@ -219,7 +227,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f).height(40.dp),
                 contentPadding = PaddingValues(vertical = 4.dp),
                 shape = RoundedCornerShape(11.dp)
-            ) { Text("Add Text", fontSize = 13.sp) }
+            ) { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(6.dp)); Text("Add Text", fontSize = 13.sp, color = Color(0xFF1765A8)) }
         }
 
         if (selected != null) {
@@ -244,7 +252,8 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (selected.text == null) {
                             OutlinedButton(
-                                onClick = { cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f; imageRotation = selected.rotation; showImageEditor = true },
+                                onClick = { },
+                                enabled = false,
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Icon(Icons.Default.Edit, null, modifier = Modifier.size(14.dp)); Text("Edit", fontSize = 11.sp) }
@@ -310,14 +319,19 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             },
             enabled = layers.isNotEmpty() && !printing,
             modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(44.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) { Text("Print", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8))
+        ) { Icon(Icons.Default.Print, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(7.dp)); Text("Print / Preview", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 
     if (showTextEditor) {
         AlertDialog(
             onDismissRequest = { showTextEditor = false },
-            title = { Text("Add / Edit Text") },
+            containerColor = Color(0xFFEAF5FF),
+            titleContentColor = Color(0xFF1765A8),
+            textContentColor = Color(0xFF243B53),
+            iconContentColor = Color(0xFF1765A8),
+            title = { Text("Add / Edit Text", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = textDraft,
@@ -327,10 +341,10 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                     placeholder = { Text("Enter your text") },
                     singleLine = false
                 )
-                val ti = editingTextLayer ?: selectedLayer
-                val tl = layers.getOrNull(ti)?.takeIf { it.text != null }
-                if (tl != null) {
-                    Text("Font size", fontWeight = FontWeight.SemiBold)
+                val ti = editingTextLayer
+                val tl = ti?.let { layers.getOrNull(it)?.takeIf { layer -> layer.text != null } }
+                if (tl != null && ti != null) {
+                    Text("Font size", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8))
                     Slider(value = tl.fontSize, onValueChange = { layers[ti] = tl.copy(fontSize = it) }, valueRange = 10f..100f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tl.bold, onCheckedChange = { layers[ti] = tl.copy(bold = it) })
@@ -356,11 +370,10 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         }
                     }
                     showTextEditor = false
-                }) { Text("Apply") }
+                }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Apply") }
             },
-            dismissButton = { TextButton(onClick = { showTextEditor = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showTextEditor = false }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Cancel") } }
         )
-    }
 
 
     if (showImageEditor && selected != null && selected.text == null) {
