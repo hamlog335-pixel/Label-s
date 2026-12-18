@@ -96,8 +96,7 @@ private fun LabelsApp() {
     BackHandler(enabled = screen != "home" || settings) {
         if (settings) settings = false
         else when (screen) {
-            "editor" -> screen = "result"
-            "result" -> screen = "form"
+                        "result" -> screen = "form"
             "form" -> { screen = "home"; selected = null }
             else -> screen = "home"
         }
@@ -124,8 +123,7 @@ private fun LabelsApp() {
                             screen = "result"
                         }
                     )
-                    "result" -> GeneratedResultScreen(size = selected!!, data = label!!, style = style, onBack = { screen = "form" }, onEditor = { screen = "editor" }, onClear = { label = null; screen = "form" })
-                    "editor" -> EditorScreen(selected!!, label!!, style, onBack = { screen = "result" }, onStyle = { style = it })
+                    "result" -> GeneratedResultScreen(size = selected!!, data = label!!, style = style, onBack = { screen = "form" }, onClear = { label = null; screen = "form" })
                     else -> PreviewScreen(selected!!) { screen = "home"; selected = null }
                 }
             }
@@ -246,7 +244,7 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
 }
 
 @Composable
-private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onEditor: () -> Unit, onClear: () -> Unit) {
+private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onClear: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf(false) }
     var quantityText by remember { mutableStateOf("1") }
@@ -263,17 +261,7 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
         }
         Text("Code: ${data.code.toDigitGroups()}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy, fontWeight = FontWeight.SemiBold)
         status?.let { Text(it, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Color(0xFF15803D), fontSize = 12.sp, textAlign = TextAlign.Center) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { preview = true }, modifier = Modifier.weight(1.25f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Print") }
-            if (size.width != 30 || size.height != 19) {
-                OutlinedButton(onClick = {
-                    context.getSharedPreferences("labels_saved_items", 0).edit()
-                        .putString("last_label", listOf(data.name, data.purchase, data.retail, data.code, size.width, size.height).joinToString("|")).apply()
-                    status = "Sticker saved successfully"
-                }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Save") }
-            }
-            OutlinedButton(onClick = onEditor, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Edit") }
-        }
+        Button(onClick = { preview = true }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Print", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Create Another Label") }
         Spacer(Modifier.height(8.dp))
     }
@@ -446,7 +434,7 @@ internal fun createStickerBitmap(
     canvas.drawText(name, width / 2f, height * 0.19f, textPaint)
 
     // Move MRP a little closer to the barcode without touching its bars.
-    textPaint.textSize = (shortSide * 0.10f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.17f)
+    textPaint.textSize = (shortSide * 0.12f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.19f)
     val priceText = "MRP $retail"
     if (textPaint.measureText(priceText) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(priceText)
@@ -492,7 +480,7 @@ internal fun createStickerBitmap(
     // Fit the readable digits exactly across the barcode width. The horizontal
     // scale is recalculated from the actual text, so short and long codes adapt.
     val measuredCodeWidth = textPaint.measureText(humanCode).coerceAtLeast(1f)
-    textPaint.textScaleX = barcodeWidth.toFloat() / measuredCodeWidth
+    textPaint.textScaleX = (width * 0.80f) / measuredCodeWidth
     canvas.drawText(humanCode, width / 2f, height * 0.965f, textPaint)
     textPaint.textScaleX = 1f
     return bitmap
