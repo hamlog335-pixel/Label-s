@@ -473,13 +473,11 @@ private fun PreviewScreen(size: StickerSize, onBack: () -> Unit) {
         TopBar("Labels", onBack = onBack)
         Text("${size.label} mm", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(280.dp).aspectRatio(1f).background(Color.White).border(1.dp, Color.LightGray).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                Text("نمونہ اسٹیکر", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                Text("مصنوعات کا نام", color = Color.Black)
-                Text("MRP 320", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                BarcodeGraphic("123456789012", Modifier.fillMaxWidth().height(60.dp))
-                Text("123456789012", color = Color.Black)
-            }
+            Box(
+                Modifier.width(280.dp).aspectRatio(1f)
+                    .background(Color.White)
+                    .border(1.dp, Color.LightGray)
+            )
         }
     }
 }
