@@ -28,13 +28,13 @@ android {
     // previously installed app without uninstalling it or losing app data.
     val stableKeystorePath = System.getenv("LABELS_KEYSTORE_FILE")
     if (!stableKeystorePath.isNullOrBlank()) {
-        signingConfigs.create("stable") {
+        android.signingConfigs.create("stable") {
             storeFile = file(stableKeystorePath)
             storePassword = System.getenv("LABELS_KEYSTORE_PASSWORD")
             keyAlias = "labelskey"
             keyPassword = System.getenv("LABELS_KEYSTORE_PASSWORD")
         }
-        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("stable")
+        android.buildTypes.getByName("debug").signingConfig = android.signingConfigs.getByName("stable")
     }
 
 dependencies {
