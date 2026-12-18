@@ -143,10 +143,10 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "واپس") }
+        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
         Text(title, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = navy)
         if (onSettings != null) IconButton(onClick = onSettings) {
-            Icon(Icons.Default.Settings, contentDescription = "سیٹنگز", tint = navy)
+            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = navy)
         }
     }
 }
@@ -247,40 +247,91 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
 private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onEditor: () -> Unit, onClear: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf(false) }
-    var quantity by remember { mutableStateOf("1") }
+    var quantity by remember { mutableStateOf(1) }
     var printing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        TopBar("تیار شدہ اسٹیکر", onBack = onBack)
+        TopBar("Sticker Preview", onBack = onBack)
         Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
-        Text("کوڈ: ${data.code.chunked(2).joinToString(" ")}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy)
-        status?.let { Text(it, color = Color(0xFF15803D), fontSize = 12.sp) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Button(onClick = { preview = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Direct Print", fontSize = 11.sp) }
-            OutlinedButton(onClick = { context.getSharedPreferences("labels_saved_items", 0).edit().putString("last_label", listOf(data.name, data.purchase, data.retail, data.code, size.width, size.height).joinToString("|")).apply(); status = "اسٹیکر محفوظ ہوگیا" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Save", fontSize = 11.sp) }
-            OutlinedButton(onClick = onEditor, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Editor", fontSize = 11.sp) }
-            TextButton(onClick = onClear, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Clear", fontSize = 11.sp) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(3.dp)) {
+                Box(Modifier.padding(22.dp), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
+            }
         }
-        Spacer(Modifier.height(12.dp))
+        Text("Code: ${data.code.chunked(2).joinToString(" ")}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy, fontWeight = FontWeight.SemiBold)
+        status?.let { Text(it, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Color(0xFF15803D), fontSize = 12.sp, textAlign = TextAlign.Center) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { preview = true }, modifier = Modifier.weight(1.25f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Print") }
+            OutlinedButton(onClick = {
+                context.getSharedPreferences("labels_saved_items", 0).edit()
+                    .putString("last_label", listOf(data.name, data.purchase, data.retail, data.code, size.width, size.height).joinToString("|")).apply()
+                status = "Sticker saved successfully"
+            }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Save") }
+            OutlinedButton(onClick = onEditor, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("Edit") }
+        }
+        TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Create Another Label") }
+        Spacer(Modifier.height(8.dp))
     }
+
     if (preview) {
-        AlertDialog(onDismissRequest = { if (!printing) preview = false }, title = { Text("پرنٹ سے پہلے پریویو") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.fillMaxWidth().background(Color(0xFFF1F3F6), RoundedCornerShape(8.dp)).padding(12.dp), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
-                Text("سائز: ${size.label} mm")
-                OutlinedTextField(value = quantity, onValueChange = { quantity = it.filter(Char::isDigit).take(3) }, label = { Text("کتنی کاپیاں پرنٹ کرنی ہیں؟") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            } },
-            confirmButton = { Button(enabled = !printing && (quantity.toIntOrNull() ?: 0) in 1..999, onClick = {
-                printing = true
-                Thread {
-                    try { val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, quantity.toInt()); context.mainExecutor.execute { printing = false; preview = false; status = message } }
-                    catch (e: Exception) { context.mainExecutor.execute { printing = false; status = e.message ?: "پرنٹنگ ناکام" } }
-                }.start()
-            }) { Text(if (printing) "پرنٹ ہو رہا ہے..." else "پرنٹ کریں") } },
-            dismissButton = { TextButton(onClick = { if (!printing) preview = false }) { Text("واپس") } })
+        Dialog(onDismissRequest = { if (!printing) preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = Color.White,
+                shadowElevation = 12.dp
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Print Label", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                            Text("Review your label before printing", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        TextButton(enabled = !printing, onClick = { preview = false }) { Text("Close") }
+                    }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F6FB))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("PRINT PREVIEW", fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+                            GeneratedSticker(size, data, style)
+                            Text("${size.label} mm", color = Color.Gray, fontSize = 12.sp)
+                        }
+                    }
+                    Text("Number of copies", fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        OutlinedButton(onClick = { quantity = (quantity - 1).coerceAtLeast(1) }, enabled = !printing && quantity > 1, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.Remove, contentDescription = "Decrease copies") }
+                        Text(quantity.toString(), Modifier.padding(horizontal = 34.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = navy)
+                        OutlinedButton(onClick = { quantity = (quantity + 1).coerceAtMost(999) }, enabled = !printing && quantity < 999, shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.Add, contentDescription = "Increase copies") }
+                    }
+                    Button(
+                        enabled = !printing,
+                        onClick = {
+                            printing = true
+                            Thread {
+                                try {
+                                    val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, quantity)
+                                    context.mainExecutor.execute { printing = false; preview = false; status = message }
+                                } catch (e: Exception) {
+                                    context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed" }
+                                }
+                            }.start()
+                        },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Text(if (printing) "Sending to printer..." else "Print $quantity ${if (quantity == 1) "Copy" else "Copies"}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Make sure your label printer is connected.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp, color = Color.Gray)
+                }
+            }
+        }
     }
 }
+
 @Composable
 private fun EditorScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onStyle: (LabelStyle) -> Unit) {
     var selectedPart by remember { mutableStateOf("name") }
@@ -335,7 +386,7 @@ private fun GeneratedSticker(size: StickerSize, data: LabelData, style: LabelSty
         verticalArrangement = Arrangement.SpaceEvenly
     ) {
         Text(data.name, fontSize = style.nameSize.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (style.showPurchase) Text("پرچیز: ${data.purchase}", fontSize = style.purchaseSize.sp, color = Color.Black)
+        if (style.showPurchase) Text("Purchase: ${data.purchase}", fontSize = style.purchaseSize.sp, color = Color.Black)
         Text("MRP ${data.retail}", fontSize = style.retailSize.sp, fontWeight = FontWeight.Bold, color = Color.Black)
         BarcodeGraphic(data.code, Modifier.fillMaxWidth().height(style.barcodeHeight.dp.coerceAtMost(60.dp)))
         Text(data.code.chunked(2).joinToString(" "), fontSize = style.codeSize.sp, color = Color.Black, letterSpacing = 1.sp)
@@ -360,7 +411,6 @@ private fun BarcodeGraphic(value: String, modifier: Modifier = Modifier) {
 private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onBack: () -> Unit, onBluetooth: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("labels_app_settings", 0) }
-    var language by remember { mutableStateOf(prefs.getString("language", "اردو") ?: "اردو") }
     var width by remember { mutableStateOf(prefs.getInt("default_width", 30).toString()) }
     var height by remember { mutableStateOf(prefs.getInt("default_height", 19).toString()) }
     var direction by remember { mutableStateOf(prefs.getString("print_direction", "Top to bottom") ?: "Top to bottom") }
@@ -377,11 +427,9 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     var cutting by remember { mutableStateOf(prefs.getString("cutting_option", "Tear off") ?: "Tear off") }
     var keepConnection by remember { mutableStateOf(prefs.getString("connection_option", "Enable keep connection") ?: "Enable keep connection") }
     var saved by remember { mutableStateOf(false) }
-    val urdu = language == "اردو"
 
     fun persist() {
         prefs.edit()
-            .putString("language", language)
             .putInt("default_width", width.toIntOrNull() ?: 30)
             .putInt("default_height", height.toIntOrNull() ?: 19)
             .putString("print_direction", direction)
@@ -405,55 +453,45 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TopBar(if (urdu) "سیٹنگز" else "Settings", onBack = onBack)
+        TopBar("Settings", onBack = onBack)
 
-        SettingsSectionTitle(if (urdu) "زبان / Language" else "Language")
-        SettingsChoiceRow(if (urdu) "ایپ کی زبان" else "App language", language, listOf("اردو", "English")) {
-            language = it
-            prefs.edit().putString("language", it).apply()
-        }
-        Text(
-            if (urdu) "زبان منتخب کرنے کے بعد سیٹنگز کے الفاظ اسی زبان میں دکھائے جائیں گے۔" else "Choose the language for the settings screen.",
-            color = Color.Gray, fontSize = 12.sp
-        )
-
-        SettingsSectionTitle(if (urdu) "بلوٹوتھ اور پرنٹر" else "Bluetooth & Printer")
+        SettingsSectionTitle("Bluetooth & Printer")
         Card(onClick = onBluetooth, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Bluetooth, contentDescription = null, tint = navy, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (urdu) "بلوٹوتھ پرنٹر" else "Bluetooth printer", fontWeight = FontWeight.Bold)
+                    Text("Bluetooth printer", fontWeight = FontWeight.Bold)
                     Text(
-                        LabelsPrinterManager.connectedName?.let { if (urdu) "منسلک: $it" else "Connected: $it" }
-                            ?: if (urdu) "پرنٹر منسلک نہیں ہے" else "Printer is not connected",
+                        LabelsPrinterManager.connectedName?.let { "Connected: $it" }
+                            ?: "Printer is not connected",
                         color = Color.Gray, fontSize = 13.sp
                     )
                 }
-                Text(if (urdu) "کھولیں" else "Open", color = navy)
+                Text("Open", color = navy)
             }
         }
 
-        SettingsSectionTitle(if (urdu) "لیبل سیٹنگز" else "Label settings")
-        SettingsValueRow(if (urdu) "چوڑائی (ملی میٹر)" else "Size width (mm)", width, { width = it.filter(Char::isDigit).take(3) }, "30")
-        SettingsValueRow(if (urdu) "اونچائی (ملی میٹر)" else "Size height (mm)", height, { height = it.filter(Char::isDigit).take(3) }, "19")
-        SettingsChoiceRow(if (urdu) "پرنٹ کی سمت" else "Print direction", direction, listOf("Top to bottom", "Bottom to top", "Left to right", "Right to left")) { direction = it }
+        SettingsSectionTitle("Label settings")
+        SettingsValueRow("Size width (mm)", width, { width = it.filter(Char::isDigit).take(3) }, "30")
+        SettingsValueRow("Size height (mm)", height, { height = it.filter(Char::isDigit).take(3) }, "19")
+        SettingsChoiceRow("Print direction", direction, listOf("Top to bottom", "Bottom to top", "Left to right", "Right to left")) { direction = it }
 
-        SettingsSectionTitle(if (urdu) "پرنٹ کے اختیارات" else "Print options")
-        SettingsValueRow(if (urdu) "کاپیاں" else "Copies", copies, { copies = it.filter(Char::isDigit).take(3) }, "1")
-        SettingsValueRow(if (urdu) "سیٹس" else "Sets", sets, { sets = it.filter(Char::isDigit).take(3) }, "1")
-        SettingsChoiceRow(if (urdu) "پرنٹ اسپیڈ (IPS)" else "Print speed (IPS)", speed, listOf("2.5", "3.0", "4.0", "5.0", "6.0")) { speed = it }
-        SettingsValueRow(if (urdu) "پرنٹ ڈینسٹی" else "Printing density", density, { density = it.filter(Char::isDigit).take(2) }, "14")
+        SettingsSectionTitle("Print options")
+        SettingsValueRow("Copies", copies, { copies = it.filter(Char::isDigit).take(3) }, "1")
+        SettingsValueRow("Sets", sets, { sets = it.filter(Char::isDigit).take(3) }, "1")
+        SettingsChoiceRow("Print speed (IPS)", speed, listOf("2.5", "3.0", "4.0", "5.0", "6.0")) { speed = it }
+        SettingsValueRow("Printing density", density, { density = it.filter(Char::isDigit).take(2) }, "14")
 
-        SettingsSectionTitle(if (urdu) "ایڈوانس پرنٹنگ سیٹنگز" else "Advanced printing options")
-        SettingsChoiceRow(if (urdu) "سینسر کی قسم" else "Sensor type", sensor, listOf("Direct Thermal", "Thermal Transfer")) { sensor = it }
-        SettingsChoiceRow(if (urdu) "میڈیا کی قسم" else "Media type", media, listOf("GAP", "Black Mark", "Continuous")) { media = it }
-        SettingsValueRow(if (urdu) "مارجن (بائیں:دائیں)" else "Margin (left:right)", margin, { margin = it.filter { ch -> ch.isDigit() || ch == ':' }.take(9) }, "0:0")
-        SettingsValueRow(if (urdu) "پرنٹر آف سیٹ" else "Printer offset", printerOffset, { printerOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
-        SettingsValueRow(if (urdu) "ٹیر آف / کٹر آف سیٹ" else "Tear-off/cutter offset", tearOffset, { tearOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
-        SettingsValueRow(if (urdu) "آٹو کاؤنٹنگ" else "Auto counting", autoCounting, { autoCounting = it.filter(Char::isDigit).take(3) }, "1")
-        SettingsChoiceRow(if (urdu) "کٹنگ کا اختیار" else "Cutting option", cutting, listOf("Tear off", "Cut", "None")) { cutting = it }
-        SettingsChoiceRow(if (urdu) "کنکشن کا اختیار" else "Connection option", keepConnection, listOf("Enable keep connection", "Disable keep connection")) { keepConnection = it }
+        SettingsSectionTitle("Advanced printing options")
+        SettingsChoiceRow("Sensor type", sensor, listOf("Direct Thermal", "Thermal Transfer")) { sensor = it }
+        SettingsChoiceRow("Media type", media, listOf("GAP", "Black Mark", "Continuous")) { media = it }
+        SettingsValueRow("Margin (left:right)", margin, { margin = it.filter { ch -> ch.isDigit() || ch == ':' }.take(9) }, "0:0")
+        SettingsValueRow("Printer offset", printerOffset, { printerOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
+        SettingsValueRow("Tear-off/cutter offset", tearOffset, { tearOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
+        SettingsValueRow("Auto counting", autoCounting, { autoCounting = it.filter(Char::isDigit).take(3) }, "1")
+        SettingsChoiceRow("Cutting option", cutting, listOf("Tear off", "Cut", "None")) { cutting = it }
+        SettingsChoiceRow("Connection option", keepConnection, listOf("Enable keep connection", "Disable keep connection")) { keepConnection = it }
 
         Button(onClick = {
             val valid = (width.toIntOrNull() ?: 0) in 1..200 &&
@@ -465,17 +503,17 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
                 margin.count { it == ':' } == 1
             if (valid) {
                 persist()
-                android.widget.Toast.makeText(context, if (urdu) "پرنٹر سیٹنگز محفوظ ہوگئیں" else "Printer settings saved", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, "Printer settings saved", android.widget.Toast.LENGTH_SHORT).show()
             } else {
-                android.widget.Toast.makeText(context, if (urdu) "درج کردہ اقدار چیک کریں" else "Please check the entered values", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, "Please check the entered values", android.widget.Toast.LENGTH_SHORT).show()
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (urdu) "سیٹنگز محفوظ کریں" else "Save settings") }
-        if (saved) Text(if (urdu) "سیٹنگز اس فون میں محفوظ ہوگئیں" else "Settings saved on this device", color = Color(0xFF15803D), fontSize = 12.sp)
+        }, modifier = Modifier.fillMaxWidth()) { Text("Save settings") }
+        if (saved) Text("Settings saved on this device", color = Color(0xFF15803D), fontSize = 12.sp)
 
-        SettingsSectionTitle(if (urdu) "ڈویلپر کی معلومات" else "Developer information")
-        Text(if (urdu) "ایپ کا نام: Labels" else "App name: Labels", color = Color.DarkGray)
-        Text(if (urdu) "ڈویلپر: Labels App Team" else "Developer: Labels App Team", color = Color.DarkGray)
-        Text(if (urdu) "ورژن: 0.1" else "Version: 0.1", color = Color.DarkGray)
+        SettingsSectionTitle("Developer information")
+        Text("App name: Labels", color = Color.DarkGray)
+        Text("Developer: Labels App Team", color = Color.DarkGray)
+        Text("Version: 0.1", color = Color.DarkGray)
         Spacer(Modifier.height(12.dp))
     }
 }
