@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,9 +70,9 @@ private val sizes = listOf(
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
 private data class RecentSticker(val data: LabelData, val width: Int, val height: Int) { val sizeLabel: String get() = "$width × $height" }
 private data class LabelStyle(
-    val nameSize: Float = 13f,
+    val nameSize: Float = 14f,
     val purchaseSize: Float = 8f,
-    val retailSize: Float = 15f,
+    val retailSize: Float = 16f,
     val barcodeHeight: Float = 28f,
     val codeSize: Float = 8f,
     val isFixed: Boolean = false
@@ -171,6 +172,7 @@ private fun LabelsApp() {
                         },
                         onCustom = { customWidth = "30"; customHeight = "19"; showCustomDialog = true },
                         onRecentPage = { screen = "recent" },
+                        onEditorPage = { screen = "editor" },
                         onSettings = { settings = true }
                     )
                     "form" -> InputScreen(
@@ -237,6 +239,7 @@ private fun LabelsApp() {
                             screen = "result"
                         }
                     )
+                    "editor" -> EditorScreen(onBack = { screen = "home" })
                     else -> HomeScreen(
                         onSelect = { selected = it; screen = "form" },
                         onCustom = { showCustomDialog = true },
@@ -337,7 +340,7 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
 }
 
 @Composable
-private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, onRecentPage: () -> Unit, onSettings: () -> Unit) {
+private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, onRecentPage: () -> Unit, onEditorPage: () -> Unit, onSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(38.dp))
@@ -387,7 +390,25 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, on
                 Text("›", fontSize = 26.sp, color = navy)
             }
         }
+        Card(onClick = onEditorPage, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Edit, null, tint = navy, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Editor", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                    Text("Open editor", fontSize = 11.sp, color = Color.Gray)
+                }
+                Text("›", fontSize = 26.sp, color = navy)
+            }
+        }
         Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun EditorScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        TopBar("Editor", onBack = onBack)
     }
 }
 
@@ -707,11 +728,12 @@ internal fun createStickerBitmap(
 private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onBack: () -> Unit, onBluetooth: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("labels_app_settings", 0) }
+    remember { if (!prefs.getBoolean("print_density_v62_migrated", false)) { if (prefs.getInt("print_density", 14) == 14) prefs.edit().putInt("print_density", 16).apply(); prefs.edit().putBoolean("print_density_v62_migrated", true).apply() } }
     var direction by remember { mutableStateOf(prefs.getString("print_direction", "Top to bottom") ?: "Top to bottom") }
     var copies by remember { mutableStateOf(prefs.getInt("print_copies", 1).toString()) }
     var sets by remember { mutableStateOf(prefs.getInt("print_sets", 1).toString()) }
     var speed by remember { mutableStateOf(prefs.getString("print_speed", "4.0") ?: "4.0") }
-    var density by remember { mutableStateOf(prefs.getInt("print_density", 14).toString()) }
+    var density by remember { mutableStateOf(prefs.getInt("print_density", 16).toString()) }
     var sensor by remember { mutableStateOf(prefs.getString("sensor_type", "Direct Thermal") ?: "Direct Thermal") }
     var media by remember { mutableStateOf(prefs.getString("media_type", "GAP") ?: "GAP") }
     var margin by remember { mutableStateOf(prefs.getString("print_margin", "0:0") ?: "0:0") }
@@ -743,7 +765,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
             .putInt("print_copies", copies.toIntOrNull() ?: 1)
             .putInt("print_sets", sets.toIntOrNull() ?: 1)
             .putString("print_speed", speed)
-            .putInt("print_density", density.toIntOrNull() ?: 14)
+            .putInt("print_density", density.toIntOrNull() ?: 16)
             .putString("sensor_type", sensor)
             .putString("media_type", media)
             .putString("print_margin", margin)

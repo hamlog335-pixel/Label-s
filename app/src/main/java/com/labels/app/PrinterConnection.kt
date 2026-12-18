@@ -163,7 +163,7 @@ object LabelsPrinterManager {
             sdk.setOrientation(if (prefs.getString("print_direction", "Top to bottom") == "Bottom to top") BixolonLabelPrinter.ORIENTATION_BOTTOM_TO_TOP else BixolonLabelPrinter.ORIENTATION_TOP_TO_BOTTOM)
             sdk.setPrintingType(type)
             sdk.setSpeed(speed)
-            sdk.setDensity(prefs.getInt("print_density", 14).coerceIn(0, 20))
+            sdk.setDensity(prefs.getInt("print_density", 16).coerceIn(0, 20))
             sdk.setMargin(margins.getOrNull(0)?.toIntOrNull() ?: 0, margins.getOrNull(1)?.toIntOrNull() ?: 0)
             sdk.setOffset((prefs.getString("printer_offset", "1") ?: "1").toIntOrNull() ?: 1)
             sdk.setCutterPosition((prefs.getString("tear_offset", "1") ?: "1").toIntOrNull() ?: 1)
