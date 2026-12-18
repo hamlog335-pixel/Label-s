@@ -30,15 +30,15 @@ object LabelsPrinterManager {
 
     private fun bluetoothAdapter(): BluetoothAdapter {
         return BluetoothAdapter.getDefaultAdapter()
-            ?: throw IllegalStateException("اس فون میں بلوٹوتھ دستیاب نہیں ہے")
+            ?: throw IllegalStateException("Bluetooth is not available on this device")
     }
 
     fun findPaired(context: android.content.Context): List<BluetoothDevice> {
         if (Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) throw SecurityException("بلوٹوتھ کی اجازت دیں")
+        ) throw SecurityException("Bluetooth permission is required")
         val adapter = bluetoothAdapter()
-        if (!adapter.isEnabled) throw IllegalStateException("فون کا بلوٹوتھ آن کریں")
+        if (!adapter.isEnabled) throw IllegalStateException("Turn on Bluetooth")
         return adapter.bondedDevices?.toList()?.sortedBy { device ->
             try { device.name ?: device.address } catch (_: SecurityException) { device.address }
         } ?: emptyList()
@@ -56,13 +56,13 @@ object LabelsPrinterManager {
     fun connect(context: android.content.Context, device: BluetoothDevice): Boolean {
         if (Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) throw SecurityException("بلوٹوتھ کی اجازت دیں")
-        if (!bluetoothAdapter().isEnabled) throw IllegalStateException("فون کا بلوٹوتھ آن کریں")
+        ) throw SecurityException("Bluetooth permission is required")
+        if (!bluetoothAdapter().isEnabled) throw IllegalStateException("Turn on Bluetooth")
         val sdk = BixolonLabelPrinter(context.applicationContext)
         val result = sdk.connect(device.address)
         if (!sdk.isConnected()) {
             try { sdk.disconnect() } catch (_: Exception) { }
-            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "پرنٹر سے رابطہ نہیں ہو سکا")
+            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "Could not connect to the printer")
         }
         val oldPrinter = printer
         printer = sdk
@@ -92,7 +92,7 @@ object LabelsPrinterManager {
             val restored = try { reconnectSaved(context) } catch (_: Exception) { false }
             sdk = printer
             if (!restored || sdk == null || !isConnected()) {
-                throw IllegalStateException("محفوظ پرنٹر سے رابطہ نہیں ہو سکا۔ بلوٹوتھ سیٹنگز میں جا کر دوبارہ منسلک کریں۔")
+                throw IllegalStateException("محفوظ Could not connect to the printer۔ بلوٹوتھ سیٹنگز میں جا کر دوبارہ منسلک کریں۔")
             }
         }
         val dpi = 203f
@@ -148,11 +148,11 @@ object LabelsPrinterManager {
             sdk.setWidth(w)
             sdk.setLength(h, 0, media, 0)
             val drawResult = sdk.drawBitmap(bitmap, 0, 0, w, h, true)
-            if (drawResult != 0) throw IllegalStateException("لیبل تیار نہیں ہو سکا: $drawResult")
+            if (drawResult != 0) throw IllegalStateException("Could not prepare label: $drawResult")
             sdk.setAutoCutter(prefs.getString("cutting_option", "Tear off") == "Cut", prefs.getInt("auto_counting", 1).coerceAtLeast(1))
             val printResult = sdk.print(prefs.getInt("print_sets", 1).coerceIn(1, 999), copies.coerceIn(1, 999))
-            if (printResult != 0) throw IllegalStateException("پرنٹ کمانڈ ناکام: $printResult")
-            return "$copies اسٹیکر پرنٹ کی کمانڈ بھیج دی گئی"
+            if (printResult != 0) throw IllegalStateException("Print command failed: $printResult")
+            return "$copies label print command sent"
         } finally {
             bitmap.recycle()
         }
@@ -174,16 +174,16 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
         try {
             devices = LabelsPrinterManager.findPaired(context)
             bluetoothOff = false
-            if (devices.isEmpty()) error = "کوئی جوڑا ہوا پرنٹر نہیں ملا۔ پہلے فون کی بلوٹوتھ سیٹنگ میں پرنٹر جوڑیں۔"
+            if (devices.isEmpty()) error = "No paired printer found. Pair your printer in Android Bluetooth settings first."
         } catch (e: Exception) {
-            bluetoothOff = e.message?.contains("بلوٹوتھ آن", ignoreCase = true) == true
-            error = e.message ?: "پرنٹر تلاش نہیں ہو سکا"
+            bluetoothOff = e.message?.contains("Turn on Bluetooth", ignoreCase = true) == true
+            error = e.message ?: "Could not find printer"
         }
         loading = false
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scan() else error = "بلوٹوتھ کی اجازت ضروری ہے"
+        if (granted) scan() else error = "Bluetooth permission is required"
     }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -193,7 +193,7 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("بلوٹوتھ پرنٹر") },
+        title = { Text("Bluetooth Printer") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (loading) CircularProgressIndicator()
@@ -202,12 +202,12 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
                     TextButton(onClick = {
                         try {
                             context.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } catch (e: Exception) { error = e.message ?: "بلوٹوتھ آن نہیں ہو سکا" }
-                    }) { Text("Bluetooth آن کریں") }
+                        } catch (e: Exception) { error = e.message ?: "Turn on Bluetooth نہیں ہو سکا" }
+                    }) { Text("Turn on Bluetooth") }
                 }
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     items(devices) { device ->
-                        val name = try { device.name ?: "پرنٹر" } catch (_: SecurityException) { "پرنٹر" }
+                        val name = try { device.name ?: "Printer" } catch (_: SecurityException) { "Printer" }
                         Card(onClick = {
                             if (!loading) {
                                 loading = true
@@ -221,7 +221,7 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
                                     } catch (e: Exception) {
                                         context.mainExecutor.execute {
                                             loading = false
-                                            error = e.message ?: "کنکشن ناکام"
+                                            error = e.message ?: "Connection failed"
                                         }
                                     }
                                 }.start()
@@ -241,7 +241,7 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { scan() }) { Text("دوبارہ تلاش کریں") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("بند کریں") } }
+        confirmButton = { TextButton(onClick = { scan() }) { Text("Refresh") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
