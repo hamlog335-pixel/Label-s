@@ -58,8 +58,7 @@ import com.google.zxing.MultiFormatWriter
 private data class StickerSize(val label: String, val width: Int, val height: Int)
 private val sizes = listOf(
     StickerSize("30 × 19", 30, 19),
-    StickerSize("28 × 38", 28, 38),
-    StickerSize("50 × 50", 50, 50)
+    StickerSize("28 × 38", 28, 38)
 )
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
 private data class LabelStyle(
@@ -85,13 +84,38 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LabelsApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("labels_recent", 0) }
     var selected by remember { mutableStateOf<StickerSize?>(null) }
     var label by remember { mutableStateOf<LabelData?>(null) }
+    var formName by remember { mutableStateOf("") }
+    var formPurchase by remember { mutableStateOf("") }
+    var formRetail by remember { mutableStateOf("") }
+    var recentLabel by remember {
+        mutableStateOf(
+            if (prefs.getBoolean("has_recent", false)) LabelData(
+                prefs.getString("recent_name", "") ?: "",
+                prefs.getString("recent_purchase", "") ?: "",
+                prefs.getString("recent_retail", "") ?: "",
+                prefs.getString("recent_code", "") ?: ""
+            ) else null
+        )
+    }
+    var recentSize by remember {
+        mutableStateOf(StickerSize(
+            "${prefs.getInt("recent_width", 30)} × ${prefs.getInt("recent_height", 19)}",
+            prefs.getInt("recent_width", 30),
+            prefs.getInt("recent_height", 19)
+        ))
+    }
     var screen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf(LabelStyle()) }
     var showPrinterDialog by remember { mutableStateOf(false) }
     var printerName by remember { mutableStateOf(LabelsPrinterManager.connectedName) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    var customWidth by remember { mutableStateOf("30") }
+    var customHeight by remember { mutableStateOf("19") }
 
     BackHandler(enabled = screen != "home" || settings) {
         if (settings) settings = false
@@ -108,12 +132,31 @@ private fun LabelsApp() {
                 if (settings) {
                     SettingsScreen(style = style, onStyle = { style = it }, onBack = { settings = false }, onBluetooth = { showPrinterDialog = true })
                 } else when (screen) {
-                    "home" -> HomeScreen(onSelect = {
-                        selected = it
-                        if (it.width == 30 || it.width == 38) screen = "form" else screen = "sample"
-                    }, onSettings = { settings = true })
+                    "home" -> HomeScreen(
+                        onSelect = {
+                            selected = it
+                            formName = ""; formPurchase = ""; formRetail = ""
+                            screen = "form"
+                        },
+                        onCustom = { customWidth = "30"; customHeight = "19"; showCustomDialog = true },
+                        recentAvailable = recentLabel != null,
+                        onRecent = {
+                            if (recentLabel != null) {
+                                selected = recentSize
+                                label = recentLabel
+                                screen = "result"
+                            }
+                        },
+                        onSettings = { settings = true }
+                    )
                     "form" -> InputScreen(
                         size = selected!!,
+                        name = formName,
+                        purchase = formPurchase,
+                        retail = formRetail,
+                        onNameChange = { formName = it },
+                        onPurchaseChange = { formPurchase = it },
+                        onRetailChange = { formRetail = it },
                         onBack = { screen = "home"; selected = null },
                         onGenerate = { name, purchase, retail ->
                             // Build the barcode from today's date and the full purchase price.
@@ -121,13 +164,78 @@ private fun LabelsApp() {
                             val datePart = SimpleDateFormat("ddMMyy", Locale.US).format(Date())
                             val pricePart = purchase.filter(Char::isDigit).ifBlank { "00" }
                             val code = datePart + pricePart
-                            label = LabelData(name, purchase, retail, code)
+                            val newLabel = LabelData(name, purchase, retail, code)
+                            label = newLabel
+                            recentLabel = newLabel
+                            recentSize = selected!!
+                            prefs.edit()
+                                .putBoolean("has_recent", true)
+                                .putString("recent_name", name)
+                                .putString("recent_purchase", purchase)
+                                .putString("recent_retail", retail)
+                                .putString("recent_code", code)
+                                .putInt("recent_width", selected!!.width)
+                                .putInt("recent_height", selected!!.height)
+                                .apply()
                             screen = "result"
                         }
                     )
-                    "result" -> GeneratedResultScreen(size = selected!!, data = label!!, style = style, onBack = { screen = "form" }, onClear = { label = null; screen = "form" })
-                    else -> PreviewScreen(selected!!) { screen = "home"; selected = null }
+                    "result" -> GeneratedResultScreen(
+                        size = selected!!, data = label!!, style = style,
+                        onBack = { screen = "form" },
+                        onEdit = { screen = "form" },
+                        onClear = {
+                            label = null; formName = ""; formPurchase = ""; formRetail = ""
+                            screen = "form"
+                        }
+                    )
+                    else -> HomeScreen(
+                        onSelect = { selected = it; screen = "form" },
+                        onCustom = { showCustomDialog = true },
+                        recentAvailable = recentLabel != null,
+                        onRecent = { if (recentLabel != null) { selected = recentSize; label = recentLabel; screen = "result" } },
+                        onSettings = { settings = true }
+                    )
                 }
+            }
+            if (showCustomDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCustomDialog = false },
+                    title = { Text("Custom label size") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = customWidth,
+                                onValueChange = { customWidth = it.filter(Char::isDigit).take(3) },
+                                label = { Text("Width (mm)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                            OutlinedTextField(
+                                value = customHeight,
+                                onValueChange = { customHeight = it.filter(Char::isDigit).take(3) },
+                                label = { Text("Length / Height (mm)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val w = customWidth.toIntOrNull()
+                            val h = customHeight.toIntOrNull()
+                            if (w != null && h != null && w in 1..200 && h in 1..200) {
+                                selected = StickerSize("$w × $h", w, h)
+                                formName = ""; formPurchase = ""; formRetail = ""
+                                showCustomDialog = false
+                                screen = "form"
+                            } else {
+                                android.widget.Toast.makeText(context, "Enter a size from 1 to 200 mm", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("Continue") }
+                    },
+                    dismissButton = { TextButton(onClick = { showCustomDialog = false }) { Text("Cancel") } }
+                )
             }
             if (showPrinterDialog) {
                 LabelsPrinterDialog(
@@ -154,7 +262,13 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
 }
 
 @Composable
-private fun HomeScreen(onSelect: (StickerSize) -> Unit, onSettings: () -> Unit) {
+private fun HomeScreen(
+    onSelect: (StickerSize) -> Unit,
+    onCustom: () -> Unit,
+    recentAvailable: Boolean,
+    onRecent: () -> Unit,
+    onSettings: () -> Unit
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -177,6 +291,24 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onSettings: () -> Unit) 
                 Text("Create Your\nLabel Sticker", fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("Design your own sticker\nand print it easily.", fontSize = 15.sp, color = Color.White)
                 Text("Select a label size below", fontSize = 13.sp, color = Color.White)
+            }
+        }
+        if (recentAvailable) {
+            Card(
+                onClick = onRecent,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = lightBlue)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Recent", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                        Text("Open the last sticker and print it again", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Text("›", fontSize = 30.sp, color = navy)
+                }
             }
         }
         Text("Choose Label Size", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
@@ -207,6 +339,23 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onSettings: () -> Unit) 
             }
         }
         Card(
+            onClick = onCustom,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Add, null, tint = navy, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Custom", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                    Text("Set your own label width and height", fontSize = 12.sp, color = Color.Gray)
+                }
+                Text("›", fontSize = 30.sp, color = navy)
+            }
+        }
+        Card(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = lightBlue)
@@ -221,20 +370,27 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onSettings: () -> Unit) 
 }
 
 @Composable
-private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var purchase by remember { mutableStateOf("") }
-    var retail by remember { mutableStateOf("") }
+private fun InputScreen(
+    size: StickerSize,
+    name: String,
+    purchase: String,
+    retail: String,
+    onNameChange: (String) -> Unit,
+    onPurchaseChange: (String) -> Unit,
+    onRetailChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onGenerate: (String, String, String) -> Unit
+) {
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         TopBar("New Label", onBack = onBack)
         Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = navy)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+        OutlinedTextField(name, onNameChange, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(purchase, { purchase = it }, Modifier.fillMaxWidth(), label = { Text("Purchase Price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(purchase, onPurchaseChange, Modifier.fillMaxWidth(), label = { Text("Purchase Price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(retail, { retail = it }, Modifier.fillMaxWidth(), label = { Text("Retail Price / MRP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(retail, onRetailChange, Modifier.fillMaxWidth(), label = { Text("Retail Price / MRP") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = { keyboard?.hide(); onGenerate(name.trim(), purchase.trim(), retail.trim()) },
@@ -246,7 +402,7 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
 }
 
 @Composable
-private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onClear: () -> Unit) {
+private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onEdit: () -> Unit, onClear: () -> Unit) {
     val context = LocalContext.current
     var preview by remember { mutableStateOf(false) }
     var quantityText by remember { mutableStateOf("1") }
@@ -263,7 +419,14 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
         }
         Text("Code: ${data.code.toDigitGroups()}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy, fontWeight = FontWeight.SemiBold)
         status?.let { Text(it, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Color(0xFF15803D), fontSize = 12.sp, textAlign = TextAlign.Center) }
-        Button(onClick = { preview = true }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("Print", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                Text("Edit", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            Button(onClick = { preview = true }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                Text("Print", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Create Another Label") }
         Spacer(Modifier.height(8.dp))
     }
