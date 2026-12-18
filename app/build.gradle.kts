@@ -23,19 +23,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
-}
-    // CI uses one persistent private signing key so each APK can update the
-    // previously installed app without uninstalling it or losing app data.
-    val stableKeystorePath = System.getenv("LABELS_KEYSTORE_FILE")
-    if (!stableKeystorePath.isNullOrBlank()) {
-        android.signingConfigs.create("stable") {
-            storeFile = file(stableKeystorePath)
-            storePassword = System.getenv("LABELS_KEYSTORE_PASSWORD")
-            keyAlias = "labelskey"
-            keyPassword = System.getenv("LABELS_KEYSTORE_PASSWORD")
-        }
-        android.buildTypes.getByName("debug").signingConfig = android.signingConfigs.getByName("stable")
-    }
+
 
 dependencies {
     implementation(files("libs/BixolonLabelPrinterLibrary_V2.1.3.jar"))
