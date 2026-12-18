@@ -9,6 +9,7 @@ import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -27,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -866,7 +869,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     val prefs = remember { context.getSharedPreferences("labels_app_settings", 0) }
     remember { if (!prefs.getBoolean("print_density_v62_migrated", false)) { if (prefs.getInt("print_density", 14) == 14) prefs.edit().putInt("print_density", 16).apply(); prefs.edit().putBoolean("print_density_v62_migrated", true).apply() } }
     var direction by remember { mutableStateOf(prefs.getString("print_direction", "Top to bottom") ?: "Top to bottom") }
-    var copies by remember { mutableStateOf(prefs.getInt("print_copies", 1).toString()) }
     var sets by remember { mutableStateOf(prefs.getInt("print_sets", 1).toString()) }
     var speed by remember { mutableStateOf(prefs.getString("print_speed", "4.0") ?: "4.0") }
     var density by remember { mutableStateOf(prefs.getInt("print_density", 16).toString()) }
@@ -898,7 +900,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     fun persist() {
         prefs.edit()
             .putString("print_direction", direction)
-            .putInt("print_copies", copies.toIntOrNull() ?: 1)
             .putInt("print_sets", sets.toIntOrNull() ?: 1)
             .putString("print_speed", speed)
             .putInt("print_density", density.toIntOrNull() ?: 16)
@@ -917,8 +918,8 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     Column(Modifier.fillMaxSize()) {
         TopBar("Settings", onBack = onBack)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
 
         SettingsSectionTitle("Bluetooth & Printer")
@@ -943,24 +944,39 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         SettingsChoiceRow("Print direction", direction, listOf("Top to bottom", "Bottom to top", "Left to right", "Right to left")) { direction = it }
 
         SettingsSectionTitle("Print options")
-        SettingsValueRow("Copies", copies, { copies = it.filter(Char::isDigit).take(3) }, "1")
         SettingsValueRow("Sets", sets, { sets = it.filter(Char::isDigit).take(3) }, "1")
         SettingsChoiceRow("Print speed (IPS)", speed, listOf("2.5", "3.0", "4.0", "5.0", "6.0")) { speed = it }
         SettingsValueRow("Printing density", density, { density = it.filter(Char::isDigit).take(2) }, "14")
 
-        SettingsSectionTitle("Advanced printing options")
-        SettingsChoiceRow("Sensor type", sensor, listOf("Direct Thermal", "Thermal Transfer")) { sensor = it }
-        SettingsChoiceRow("Media type", media, listOf("GAP", "Black Mark", "Continuous")) { media = it }
-        SettingsValueRow("Margin (left:right)", margin, { margin = it.filter { ch -> ch.isDigit() || ch == ':' }.take(9) }, "0:0")
-        SettingsValueRow("Printer offset", printerOffset, { printerOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
-        SettingsValueRow("Tear-off/cutter offset", tearOffset, { tearOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
-        SettingsValueRow("Auto counting", autoCounting, { autoCounting = it.filter(Char::isDigit).take(3) }, "1")
-        SettingsChoiceRow("Cutting option", cutting, listOf("Tear off", "Cut", "None")) { cutting = it }
-        SettingsChoiceRow("Connection option", keepConnection, listOf("Enable keep connection", "Disable keep connection")) { keepConnection = it }
+        var advancedExpanded by remember { mutableStateOf(false) }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clickable { advancedExpanded = !advancedExpanded }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Advanced Printing Options", Modifier.weight(1f), color = navy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Icon(if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (advancedExpanded) "Collapse" else "Expand", tint = navy)
+            }
+            AnimatedVisibility(visible = advancedExpanded) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsChoiceRow("Sensor type", sensor, listOf("Direct Thermal", "Thermal Transfer")) { sensor = it }
+                    SettingsChoiceRow("Media type", media, listOf("GAP", "Black Mark", "Continuous")) { media = it }
+                    SettingsValueRow("Margin (left:right)", margin, { margin = it.filter { ch -> ch.isDigit() || ch == ':' }.take(9) }, "0:0")
+                    SettingsValueRow("Printer offset", printerOffset, { printerOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
+                    SettingsValueRow("Tear-off/cutter offset", tearOffset, { tearOffset = it.filter { ch -> ch.isDigit() || ch == '-' }.take(5) }, "1")
+                    SettingsValueRow("Auto counting", autoCounting, { autoCounting = it.filter(Char::isDigit).take(3) }, "1")
+                    SettingsChoiceRow("Cutting option", cutting, listOf("Tear off", "Cut", "None")) { cutting = it }
+                    SettingsChoiceRow("Connection option", keepConnection, listOf("Enable keep connection", "Disable keep connection")) { keepConnection = it }
+                }
+            }
+        }
 
         Button(onClick = {
-            val valid = (copies.toIntOrNull() ?: 0) in 1..999 &&
-                (sets.toIntOrNull() ?: 0) in 1..999 &&
+            val valid = (sets.toIntOrNull() ?: 0) in 1..999 &&
                 (density.toIntOrNull() ?: 0) in 1..20 &&
                 (autoCounting.toIntOrNull() ?: 0) in 0..999 &&
                 margin.count { it == ':' } == 1
@@ -1004,7 +1020,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
 @Composable
 private fun SettingsSectionTitle(title: String) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF555555)), shape = RoundedCornerShape(2.dp)) {
-        Text(title, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Text(title, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
