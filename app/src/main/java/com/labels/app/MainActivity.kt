@@ -880,6 +880,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     var cutting by remember { mutableStateOf(prefs.getString("cutting_option", "Tear off") ?: "Tear off") }
     var keepConnection by remember { mutableStateOf(prefs.getString("connection_option", "Enable keep connection") ?: "Enable keep connection") }
     var saved by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
     var printerConnected by remember { mutableStateOf(LabelsPrinterManager.isConnected()) }
     var printerDisplayName by remember { mutableStateOf(LabelsPrinterManager.connectedName) }
 
@@ -984,6 +985,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Save settings") }
         if (saved) Text("Settings saved on this device", color = Color(0xFF15803D), fontSize = 12.sp)
+        OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318))) { Text("Reset to Defaults") }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -1010,6 +1012,33 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         }
         Spacer(Modifier.height(4.dp))
         }
+    }
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Reset settings?") },
+            text = { Text("All printer settings will return to their default values.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    direction = "Top to bottom"; speed = "4.0"; density = "16"
+                    sensor = "Direct Thermal"; media = "GAP"; margin = "0:0"
+                    printerOffset = "1"; tearOffset = "1"; autoCounting = "1"
+                    cutting = "Tear off"; keepConnection = "Enable keep connection"
+                    prefs.edit().clear()
+                        .putString("print_direction", direction).putString("print_speed", speed)
+                        .putInt("print_density", 16).putString("sensor_type", sensor)
+                        .putString("media_type", media).putString("print_margin", margin)
+                        .putString("printer_offset", printerOffset).putString("tear_offset", tearOffset)
+                        .putInt("auto_counting", 1).putString("cutting_option", cutting)
+                        .putString("connection_option", keepConnection)
+                        .putBoolean("print_density_v62_migrated", true).apply()
+                    saved = false
+                    showResetConfirm = false
+                    android.widget.Toast.makeText(context, "Settings restored to defaults", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Reset", color = Color(0xFFB42318)) }
+            },
+            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") } }
+        )
     }
 }
 
