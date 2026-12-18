@@ -86,6 +86,8 @@ private fun LabelsApp() {
     var screen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf(LabelStyle()) }
+    var showPrinterDialog by remember { mutableStateOf(false) }
+    var printerName by remember { mutableStateOf(LabelsPrinterManager.connectedName) }
 
     BackHandler(enabled = screen != "home" || settings) {
         if (settings) settings = false
@@ -100,7 +102,7 @@ private fun LabelsApp() {
         Surface(Modifier.fillMaxSize(), color = page) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 if (settings) {
-                    SettingsScreen(style = style, onStyle = { style = it }, onBack = { settings = false })
+                    SettingsScreen(style = style, onStyle = { style = it }, onBack = { settings = false }, onBluetooth = { showPrinterDialog = true })
                 } else when (screen) {
                     "home" -> HomeScreen(onSelect = {
                         selected = it
@@ -120,6 +122,12 @@ private fun LabelsApp() {
                     "editor" -> EditorScreen(selected!!, label!!, style, onBack = { screen = "form" }, onStyle = { style = it })
                     else -> PreviewScreen(selected!!) { screen = "home"; selected = null }
                 }
+            }
+            if (showPrinterDialog) {
+                LabelsPrinterDialog(
+                    onDismiss = { showPrinterDialog = false },
+                    onConnected = { printerName = it; showPrinterDialog = false }
+                )
             }
         }
     }
@@ -266,7 +274,7 @@ private fun BarcodeGraphic(value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onBack: () -> Unit, onBluetooth: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         TopBar("سیٹنگز", onBack = onBack)
         Text("اسٹیکر ڈیزائن", fontWeight = FontWeight.Bold, color = navy, fontSize = 18.sp)
@@ -284,15 +292,12 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         HorizontalDivider()
         Spacer(Modifier.height(18.dp))
         Text("بلوٹوتھ اور پرنٹر", fontWeight = FontWeight.Bold, color = navy, fontSize = 18.sp)
-        val context = LocalContext.current
-        OutlinedButton(onClick = {
-            try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) { }
-        }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onBluetooth, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Bluetooth, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("فون کی بلوٹوتھ سیٹنگ کھولیں")
+            Text(printerName?.let { "منسلک: $it" } ?: "بلوٹوتھ پرنٹر کنیکٹ کریں")
         }
-        Text("پرانے پرنٹر کو پہلے فون کے بلوٹوتھ میں جوڑیں۔ ایپ کے اندر پرنٹر سے براہِ راست کنکشن اگلے مرحلے میں شامل ہوگا۔", color = Color(0xFF68778C))
+        Text("پہلے فون کی بلوٹوتھ سیٹنگ میں پرنٹر پیئر کریں، پھر یہاں سے کنیکٹ کریں۔", color = Color(0xFF68778C))
     }
 }
 
