@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -374,7 +375,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showTextEditor = false }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Cancel") } }
         )
-
+    }
 
     if (showImageEditor && selected != null && selected.text == null) {
         AlertDialog(onDismissRequest = { showImageEditor = false }, title = { Text("Image Editor") },
