@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -141,8 +142,9 @@ private fun LabelsApp() {
     BackHandler(enabled = screen != "home" || settings) {
         if (settings) settings = false
         else when (screen) {
-                        "result" -> screen = "form"
+            "result" -> screen = "form"
             "form" -> { screen = "home"; selected = null }
+            "recent" -> screen = "home"
             else -> screen = "home"
         }
     }
@@ -160,15 +162,7 @@ private fun LabelsApp() {
                             screen = "form"
                         },
                         onCustom = { customWidth = "30"; customHeight = "19"; showCustomDialog = true },
-                        recentItems = recentItems,
-                        onRecent = { item ->
-                            selected = StickerSize(item.sizeLabel, item.width, item.height)
-                            label = item.data
-                            formName = item.data.name
-                            formPurchase = item.data.purchase
-                            formRetail = item.data.retail
-                            screen = "result"
-                        },
+                        onRecentPage = { screen = "recent" },
                         onSettings = { settings = true }
                     )
                     "form" -> InputScreen(
@@ -223,10 +217,9 @@ private fun LabelsApp() {
                             screen = "form"
                         }
                     )
-                    else -> HomeScreen(
-                        onSelect = { selected = it; screen = "form" },
-                        onCustom = { showCustomDialog = true },
+                    "recent" -> RecentScreen(
                         recentItems = recentItems,
+                        onBack = { screen = "home" },
                         onRecent = { item ->
                             selected = StickerSize(item.sizeLabel, item.width, item.height)
                             label = item.data
@@ -234,7 +227,12 @@ private fun LabelsApp() {
                             formPurchase = item.data.purchase
                             formRetail = item.data.retail
                             screen = "result"
-                        },
+                        }
+                    )
+                    else -> HomeScreen(
+                        onSelect = { selected = it; screen = "form" },
+                        onCustom = { showCustomDialog = true },
+                        onRecentPage = { screen = "recent" },
                         onSettings = { settings = true }
                     )
                 }
@@ -303,17 +301,8 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
 }
 
 @Composable
-private fun HomeScreen(
-    onSelect: (StickerSize) -> Unit,
-    onCustom: () -> Unit,
-    recentItems: List<RecentSticker>,
-    onRecent: (RecentSticker) -> Unit,
-    onSettings: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
+private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, onRecentPage: () -> Unit, onSettings: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(38.dp))
             Spacer(Modifier.width(10.dp))
@@ -351,9 +340,31 @@ private fun HomeScreen(
                 Text("›", fontSize = 26.sp, color = navy)
             }
         }
-        if (recentItems.isNotEmpty()) {
-            Text("Recent History", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
+        Card(onClick = onRecentPage, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.History, null, tint = navy, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Recent", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                    Text("View recent sticker history", fontSize = 11.sp, color = Color.Gray)
+                }
+                Text("›", fontSize = 26.sp, color = navy)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun RecentScreen(recentItems: List<RecentSticker>, onBack: () -> Unit, onRecent: (RecentSticker) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        TopBar("Recent History", onBack = onBack)
+        if (recentItems.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No recent history yet", color = Color.Gray)
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                 items(recentItems) { item ->
                     Card(onClick = { onRecent(item) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -361,16 +372,15 @@ private fun HomeScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Size: ${item.sizeLabel} mm  •  Purchase: ${item.data.purchase}", fontSize = 11.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Tap to preview and print again", fontSize = 10.sp, color = Color.Gray)
+                                Text("Size: ${item.sizeLabel} mm", fontSize = 11.sp, color = Color.Gray)
+                                Text("Purchase: ${item.data.purchase}  •  MRP: ${item.data.retail}", fontSize = 11.sp, color = Color.Gray)
+                                Text("Code: ${item.data.code}", fontSize = 10.sp, color = Color.Gray)
                             }
                             Text("›", fontSize = 26.sp, color = navy)
                         }
                     }
                 }
             }
-        } else {
-            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -661,8 +671,6 @@ internal fun createStickerBitmap(
 private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onBack: () -> Unit, onBluetooth: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("labels_app_settings", 0) }
-    var width by remember { mutableStateOf(prefs.getInt("default_width", 30).toString()) }
-    var height by remember { mutableStateOf(prefs.getInt("default_height", 19).toString()) }
     var direction by remember { mutableStateOf(prefs.getString("print_direction", "Top to bottom") ?: "Top to bottom") }
     var copies by remember { mutableStateOf(prefs.getInt("print_copies", 1).toString()) }
     var sets by remember { mutableStateOf(prefs.getInt("print_sets", 1).toString()) }
@@ -695,8 +703,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
 
     fun persist() {
         prefs.edit()
-            .putInt("default_width", width.toIntOrNull() ?: 30)
-            .putInt("default_height", height.toIntOrNull() ?: 19)
             .putString("print_direction", direction)
             .putInt("print_copies", copies.toIntOrNull() ?: 1)
             .putInt("print_sets", sets.toIntOrNull() ?: 1)
@@ -714,11 +720,12 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         saved = true
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(Modifier.fillMaxSize()) {
         TopBar("Settings", onBack = onBack)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
 
         SettingsSectionTitle("Bluetooth & Printer")
         Card(onClick = onBluetooth, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -739,8 +746,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         }
 
         SettingsSectionTitle("Label settings")
-        SettingsValueRow("Size width (mm)", width, { width = it.filter(Char::isDigit).take(3) }, "30")
-        SettingsValueRow("Size height (mm)", height, { height = it.filter(Char::isDigit).take(3) }, "19")
         SettingsChoiceRow("Print direction", direction, listOf("Top to bottom", "Bottom to top", "Left to right", "Right to left")) { direction = it }
 
         SettingsSectionTitle("Print options")
@@ -760,9 +765,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         SettingsChoiceRow("Connection option", keepConnection, listOf("Enable keep connection", "Disable keep connection")) { keepConnection = it }
 
         Button(onClick = {
-            val valid = (width.toIntOrNull() ?: 0) in 1..200 &&
-                (height.toIntOrNull() ?: 0) in 1..200 &&
-                (copies.toIntOrNull() ?: 0) in 1..999 &&
+            val valid = (copies.toIntOrNull() ?: 0) in 1..999 &&
                 (sets.toIntOrNull() ?: 0) in 1..999 &&
                 (density.toIntOrNull() ?: 0) in 1..20 &&
                 (autoCounting.toIntOrNull() ?: 0) in 0..999 &&
@@ -778,9 +781,10 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
 
         SettingsSectionTitle("Developer information")
         Text("App name: Labels", color = Color.DarkGray)
-        Text("Developer: Labels App Team", color = Color.DarkGray)
-        Text("Version: 0.1", color = Color.DarkGray)
+        Text("Developer: Ameer Bin Meer", color = Color.DarkGray)
+        Text("Version: 0.2", color = Color.DarkGray)
         Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
