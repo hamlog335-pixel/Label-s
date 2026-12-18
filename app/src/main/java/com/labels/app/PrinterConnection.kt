@@ -85,6 +85,10 @@ object LabelsPrinterManager {
         purchase: String,
         retail: String,
         code: String,
+        nameSize: Float,
+        retailSize: Float,
+        barcodeHeight: Float,
+        codeSize: Float,
         copies: Int
     ): String {
         var sdk = printer
@@ -97,7 +101,7 @@ object LabelsPrinterManager {
         }
         val w = (widthMm / 25.4f * 203f).toInt().coerceAtLeast(1)
         val h = (heightMm / 25.4f * 203f).toInt().coerceAtLeast(1)
-        val bitmap = createStickerBitmap(widthMm, heightMm, name, retail, code, 11f, 13f, 28f, 8f)
+        val bitmap = createStickerBitmap(widthMm, heightMm, name, retail, code, nameSize, retailSize, barcodeHeight, codeSize)
         try {
             val prefs = context.getSharedPreferences("labels_app_settings", 0)
             val speed = when (prefs.getString("print_speed", "4.0")) {
