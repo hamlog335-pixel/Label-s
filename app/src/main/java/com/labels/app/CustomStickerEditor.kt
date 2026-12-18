@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -65,13 +66,21 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
-                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                if (bitmap != null) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
+                } else {
+                    val sample = maxOf(1, Integer.highestOneBit(maxOf(bounds.outWidth, bounds.outHeight) / 2048))
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                    if (bitmap != null) {
                     layers.add(EditorLayer(bitmap))
                     selectedLayer = layers.lastIndex
                     status = null
-                } else status = "Could not open this image."
-            } catch (e: Exception) { status = e.message ?: "Could not open this image." }
+                    } else status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
+                }
+            } catch (e: Exception) { status = "تصویر لوڈ نہیں ہوئی: " + (e.message ?: "نامعلوم خرابی") }
         }
     }
 
@@ -114,26 +123,18 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
         }
         if (layers.isNotEmpty()) {
             Text("Select image to edit", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth().heightIn(max = 44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 layers.forEachIndexed { index, layer ->
                     FilterChip(selected = selectedLayer == index, onClick = { selectedLayer = index }, label = { Text("Image " + (index + 1)) })
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Collections, null); Spacer(Modifier.width(5.dp)); Text("Gallery")
-            }
-            OutlinedButton(onClick = {
-                layers.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
-                layers.clear(); selectedLayer = 0; status = null
-            }, enabled = layers.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(5.dp)); Text("Clear")
-            }
+        OutlinedButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Collections, null); Spacer(Modifier.width(5.dp)); Text("Gallery سے تصویر منتخب کریں")
         }
         if (selected != null) {
-            Card(Modifier.fillMaxWidth().padding(top = 7.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Card(Modifier.fillMaxWidth().padding(top = 7.dp).heightIn(max = 230.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Position", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1f)) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
