@@ -61,6 +61,7 @@ private val sizes = listOf(
     StickerSize("28 × 38", 28, 38)
 )
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
+private data class RecentSticker(val data: LabelData, val width: Int, val height: Int) { val sizeLabel: String get() = "$width × $height" }
 private data class LabelStyle(
     val nameSize: Float = 11f,
     val purchaseSize: Float = 8f,
@@ -91,22 +92,37 @@ private fun LabelsApp() {
     var formName by remember { mutableStateOf("") }
     var formPurchase by remember { mutableStateOf("") }
     var formRetail by remember { mutableStateOf("") }
-    var recentLabel by remember {
-        mutableStateOf(
-            if (prefs.getBoolean("has_recent", false)) LabelData(
-                prefs.getString("recent_name", "") ?: "",
-                prefs.getString("recent_purchase", "") ?: "",
-                prefs.getString("recent_retail", "") ?: "",
-                prefs.getString("recent_code", "") ?: ""
-            ) else null
-        )
-    }
-    var recentSize by remember {
-        mutableStateOf(StickerSize(
-            "${prefs.getInt("recent_width", 30)} × ${prefs.getInt("recent_height", 19)}",
-            prefs.getInt("recent_width", 30),
-            prefs.getInt("recent_height", 19)
-        ))
+    var recentItems by remember {
+        mutableStateOf(run {
+            val saved = mutableListOf<RecentSticker>()
+            try {
+                val raw = prefs.getString("recent_history", null)
+                if (!raw.isNullOrBlank()) {
+                    val array = org.json.JSONArray(raw)
+                    for (i in 0 until minOf(array.length(), 20)) {
+                        val item = array.getJSONObject(i)
+                        val width = item.optInt("width", 30)
+                        val height = item.optInt("height", 19)
+                        saved.add(RecentSticker(
+                            LabelData(item.optString("name"), item.optString("purchase"), item.optString("retail"), item.optString("code")),
+                            width, height
+                        ))
+                    }
+                } else if (prefs.getBoolean("has_recent", false)) {
+                    saved.add(RecentSticker(
+                        LabelData(
+                            prefs.getString("recent_name", "") ?: "",
+                            prefs.getString("recent_purchase", "") ?: "",
+                            prefs.getString("recent_retail", "") ?: "",
+                            prefs.getString("recent_code", "") ?: ""
+                        ),
+                        prefs.getInt("recent_width", 30),
+                        prefs.getInt("recent_height", 19)
+                    ))
+                }
+            } catch (_: Exception) { }
+            saved
+        })
     }
     var screen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(false) }
@@ -139,13 +155,14 @@ private fun LabelsApp() {
                             screen = "form"
                         },
                         onCustom = { customWidth = "30"; customHeight = "19"; showCustomDialog = true },
-                        recentAvailable = recentLabel != null,
-                        onRecent = {
-                            if (recentLabel != null) {
-                                selected = recentSize
-                                label = recentLabel
-                                screen = "result"
-                            }
+                        recentItems = recentItems,
+                        onRecent = { item ->
+                            selected = StickerSize(item.sizeLabel, item.width, item.height)
+                            label = item.data
+                            formName = item.data.name
+                            formPurchase = item.data.purchase
+                            formRetail = item.data.retail
+                            screen = "result"
                         },
                         onSettings = { settings = true }
                     )
@@ -166,10 +183,22 @@ private fun LabelsApp() {
                             val code = datePart + pricePart
                             val newLabel = LabelData(name, purchase, retail, code)
                             label = newLabel
-                            recentLabel = newLabel
-                            recentSize = selected!!
+                            val recentEntry = RecentSticker(newLabel, selected!!.width, selected!!.height)
+                            recentItems = (listOf(recentEntry) + recentItems).take(20)
+                            val historyJson = org.json.JSONArray()
+                            recentItems.forEach { entry ->
+                                historyJson.put(org.json.JSONObject().apply {
+                                    put("name", entry.data.name)
+                                    put("purchase", entry.data.purchase)
+                                    put("retail", entry.data.retail)
+                                    put("code", entry.data.code)
+                                    put("width", entry.width)
+                                    put("height", entry.height)
+                                })
+                            }
                             prefs.edit()
                                 .putBoolean("has_recent", true)
+                                .putString("recent_history", historyJson.toString())
                                 .putString("recent_name", name)
                                 .putString("recent_purchase", purchase)
                                 .putString("recent_retail", retail)
@@ -192,8 +221,15 @@ private fun LabelsApp() {
                     else -> HomeScreen(
                         onSelect = { selected = it; screen = "form" },
                         onCustom = { showCustomDialog = true },
-                        recentAvailable = recentLabel != null,
-                        onRecent = { if (recentLabel != null) { selected = recentSize; label = recentLabel; screen = "result" } },
+                        recentItems = recentItems,
+                        onRecent = { item ->
+                            selected = StickerSize(item.sizeLabel, item.width, item.height)
+                            label = item.data
+                            formName = item.data.name
+                            formPurchase = item.data.purchase
+                            formRetail = item.data.retail
+                            screen = "result"
+                        },
                         onSettings = { settings = true }
                     )
                 }
@@ -265,8 +301,8 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
 private fun HomeScreen(
     onSelect: (StickerSize) -> Unit,
     onCustom: () -> Unit,
-    recentAvailable: Boolean,
-    onRecent: () -> Unit,
+    recentItems: List<RecentSticker>,
+    onRecent: (RecentSticker) -> Unit,
     onSettings: () -> Unit
 ) {
     Column(
@@ -293,21 +329,26 @@ private fun HomeScreen(
                 Text("Select a label size below", fontSize = 13.sp, color = Color.White)
             }
         }
-        if (recentAvailable) {
-            Card(
-                onClick = onRecent,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = lightBlue)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Recent", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
-                        Text("Open the last sticker and print it again", fontSize = 12.sp, color = Color.Gray)
+        if (recentItems.isNotEmpty()) {
+            Text("Recent History", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+            recentItems.forEachIndexed { index, item ->
+                Card(
+                    onClick = { onRecent(item) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (index == 0) lightBlue else Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.data.name.ifBlank { "Unnamed Sticker" }, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Size: ${item.sizeLabel} mm  •  Purchase: ${item.data.purchase}", fontSize = 12.sp, color = Color.Gray)
+                            Text("Tap to preview and print again", fontSize = 11.sp, color = Color.Gray)
+                        }
+                        Text("›", fontSize = 28.sp, color = navy)
                     }
-                    Text("›", fontSize = 30.sp, color = navy)
                 }
             }
         }
