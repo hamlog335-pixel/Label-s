@@ -408,9 +408,7 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, on
 
 @Composable
 private fun EditorScreen(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        TopBar("Editor", onBack = onBack)
-    }
+    CustomStickerEditorScreen(onBack = onBack)
 }
 
 @Composable
