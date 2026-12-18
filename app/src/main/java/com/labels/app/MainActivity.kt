@@ -427,11 +427,11 @@ internal fun createStickerBitmap(
     val maxTextWidth = width * 0.94f
 
     // Slightly enlarge the Urdu item name while keeping it centered.
-    textPaint.textSize = (shortSide * 0.14f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.22f)
+    textPaint.textSize = (shortSide * 0.16f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.22f)
     if (name.isNotEmpty() && textPaint.measureText(name) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(name)
     }
-    canvas.drawText(name, width / 2f, height * 0.21f, textPaint)
+    canvas.drawText(name, width / 2f, height * 0.22f, textPaint)
 
     // Move MRP a little closer to the barcode without touching its bars.
     textPaint.textSize = (shortSide * 0.13f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.19f)
@@ -439,7 +439,7 @@ internal fun createStickerBitmap(
     if (textPaint.measureText(priceText) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(priceText)
     }
-    canvas.drawText(priceText, width / 2f, height * 0.445f, textPaint)
+    canvas.drawText(priceText, width / 2f, height * 0.455f, textPaint)
 
     // Keep the machine-readable barcode payload unchanged (no spaces).
     val barcodeWidth = (width * 0.90f).toInt().coerceAtLeast(80)
