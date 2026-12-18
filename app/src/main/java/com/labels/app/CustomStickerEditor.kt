@@ -330,8 +330,15 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (selected.text == null) {
                             OutlinedButton(
-                                onClick = { },
-                                enabled = false,
+                                onClick = {
+                                    cropLeft = 0f
+                                    cropTop = 0f
+                                    cropRight = 1f
+                                    cropBottom = 1f
+                                    imageRotation = selected.rotation
+                                    showImageEditor = true
+                                },
+                                enabled = true,
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Icon(Icons.Default.Edit, null, modifier = Modifier.size(14.dp)); Text("Edit", fontSize = 11.sp) }
@@ -457,9 +464,19 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     if (showImageEditor && selected != null && selected.text == null) {
         AlertDialog(onDismissRequest = { showImageEditor = false }, title = { Text("Image Editor") },
             text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(145.dp).background(Color(0xFFF2F4F7)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFFF2F4F7)), contentAlignment = Alignment.Center) {
                     Image(selected.bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+                        val left = size.width * cropLeft
+                        val top = size.height * cropTop
+                        val right = size.width * cropRight
+                        val bottom = size.height * cropBottom
+                        drawRect(Color(0x553B82F6), androidx.compose.ui.geometry.Offset.Zero, size)
+                        drawRect(Color.Transparent, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(right-left, bottom-top), style = androidx.compose.ui.graphics.drawscope.Fill)
+                        drawRect(Color(0xFF1683E8), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(right-left, bottom-top), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                    }
                 }
+                Text("Drag the crop sliders below to select the area to keep.", color = Color.Gray, fontSize = 12.sp)
                 Text("Crop left"); Slider(cropLeft, { cropLeft = it.coerceAtMost(cropRight - 0.05f) }, valueRange = 0f..0.95f)
                 Text("Crop top"); Slider(cropTop, { cropTop = it.coerceAtMost(cropBottom - 0.05f) }, valueRange = 0f..0.95f)
                 Text("Crop right"); Slider(cropRight, { cropRight = it.coerceAtLeast(cropLeft + 0.05f) }, valueRange = 0.05f..1f)
