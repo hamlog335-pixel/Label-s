@@ -295,7 +295,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         OutlinedButton(onClick = onBluetooth, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Bluetooth, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(printerName?.let { "منسلک: $it" } ?: "بلوٹوتھ پرنٹر کنیکٹ کریں")
+            Text(LabelsPrinterManager.connectedName?.let { "منسلک: $it" } ?: "بلوٹوتھ پرنٹر کنیکٹ کریں")
         }
         Text("پہلے فون کی بلوٹوتھ سیٹنگ میں پرنٹر پیئر کریں، پھر یہاں سے کنیکٹ کریں۔", color = Color(0xFF68778C))
     }
