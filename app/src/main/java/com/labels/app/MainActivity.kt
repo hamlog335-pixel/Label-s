@@ -1,6 +1,11 @@
 package com.labels.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -16,6 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,7 +63,9 @@ private data class LabelStyle(
     val purchaseSize: Float = 8f,
     val retailSize: Float = 13f,
     val barcodeHeight: Float = 28f,
-    val showPurchase: Boolean = true
+    val showPurchase: Boolean = true,
+    val codeSize: Float = 8f,
+    val isFixed: Boolean = false
 )
 
 private val navy = Color(0xFF19365B)
@@ -98,7 +110,9 @@ private fun LabelsApp() {
                         size = selected!!,
                         onBack = { screen = "home"; selected = null },
                         onGenerate = { name, purchase, retail ->
-                            val code = (System.currentTimeMillis() % 1_000_000_000_000L).toString().padStart(12, '0')
+                            val datePart = SimpleDateFormat("ddMMyy", Locale.US).format(Date())
+                            val pricePart = retail.trim().toDoubleOrNull()?.toInt()?.coerceIn(0, 99)?.toString()?.padStart(2, '0') ?: "00"
+                            val code = datePart + pricePart
                             label = LabelData(name, purchase, retail, code)
                             screen = "editor"
                         }
@@ -178,17 +192,38 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
 
 @Composable
 private fun EditorScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onStyle: (LabelStyle) -> Unit) {
+    var selectedPart by remember { mutableStateOf("name") }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         TopBar("اسٹیکر ایڈیٹر", onBack = onBack)
         Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             GeneratedSticker(size, data, style)
         }
-        Text("ڈیزائن کی ترتیب تبدیل کریں", fontWeight = FontWeight.Bold, color = navy)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onStyle(style.copy(nameSize = (style.nameSize - 1f).coerceAtLeast(7f))) }, Modifier.weight(1f)) { Text("نام −") }
-            OutlinedButton(onClick = { onStyle(style.copy(nameSize = (style.nameSize + 1f).coerceAtMost(18f))) }, Modifier.weight(1f)) { Text("نام +") }
-            OutlinedButton(onClick = { onStyle(style.copy(barcodeHeight = (style.barcodeHeight + 4f).coerceAtMost(60f))) }, Modifier.weight(1f)) { Text("بارکوڈ +") }
+        Text("جس حصے کو تبدیل کرنا ہو اسے منتخب کریں", fontWeight = FontWeight.Bold, color = navy)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("name" to "نام", "barcode" to "بارکوڈ", "code" to "کوڈ").forEach { (key, title) ->
+                FilterChip(selected = selectedPart == key, onClick = { selectedPart = key }, label = { Text(title) })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(enabled = !style.isFixed, onClick = {
+                when (selectedPart) {
+                    "name" -> onStyle(style.copy(nameSize = (style.nameSize - 1f).coerceAtLeast(7f)))
+                    "barcode" -> onStyle(style.copy(barcodeHeight = (style.barcodeHeight - 3f).coerceAtLeast(10f)))
+                    else -> onStyle(style.copy(codeSize = (style.codeSize - 1f).coerceAtLeast(6f)))
+                }
+            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Remove, null); Text("چھوٹا") }
+            OutlinedButton(enabled = !style.isFixed, onClick = {
+                when (selectedPart) {
+                    "name" -> onStyle(style.copy(nameSize = (style.nameSize + 1f).coerceAtMost(22f)))
+                    "barcode" -> onStyle(style.copy(barcodeHeight = (style.barcodeHeight + 3f).coerceAtMost(60f)))
+                    else -> onStyle(style.copy(codeSize = (style.codeSize + 1f).coerceAtMost(16f)))
+                }
+            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Text("بڑا") }
+        }
+        OutlinedButton(onClick = { onStyle(style.copy(isFixed = !style.isFixed)) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(if (style.isFixed) Icons.Default.Lock else Icons.Default.LockOpen, null)
+            Text(if (style.isFixed) "ترتیب فکس ہے — تبدیل کرنے کے لیے کھولیں" else "ترتیب فکس کریں")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("پرچیز پرائس دکھائیں")
@@ -212,7 +247,7 @@ private fun GeneratedSticker(size: StickerSize, data: LabelData, style: LabelSty
         if (style.showPurchase) Text("پرچیز: ${data.purchase}", fontSize = style.purchaseSize.sp, color = Color.Black)
         Text("MRP ${data.retail}", fontSize = style.retailSize.sp, fontWeight = FontWeight.Bold, color = Color.Black)
         BarcodeGraphic(data.code, Modifier.fillMaxWidth().height(style.barcodeHeight.dp.coerceAtMost(60.dp)))
-        Text(data.code, fontSize = 8.sp, color = Color.Black, letterSpacing = 1.sp)
+        Text(data.code.chunked(2).joinToString(" "), fontSize = style.codeSize.sp, color = Color.Black, letterSpacing = 1.sp)
     }
 }
 
@@ -248,8 +283,16 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         Spacer(Modifier.height(22.dp))
         HorizontalDivider()
         Spacer(Modifier.height(18.dp))
-        Text("پرنٹر سیٹنگز", fontWeight = FontWeight.Bold, color = navy, fontSize = 18.sp)
-        Text("بلوٹوتھ اور پرنٹر کنکشن اگلے مرحلے میں فعال کیا جائے گا۔", color = Color(0xFF68778C))
+        Text("بلوٹوتھ اور پرنٹر", fontWeight = FontWeight.Bold, color = navy, fontSize = 18.sp)
+        val context = LocalContext.current
+        OutlinedButton(onClick = {
+            try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) { }
+        }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Bluetooth, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("فون کی بلوٹوتھ سیٹنگ کھولیں")
+        }
+        Text("پرانے پرنٹر کو پہلے فون کے بلوٹوتھ میں جوڑیں۔ ایپ کے اندر پرنٹر سے براہِ راست کنکشن اگلے مرحلے میں شامل ہوگا۔", color = Color(0xFF68778C))
     }
 }
 
