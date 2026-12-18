@@ -26,7 +26,7 @@ object LabelsPrinterManager {
     @Volatile var connectedName: String? = null
         private set
 
-    fun isConnected(): Boolean = try { printer?.isConnected() == true } catch (_: Exception) { false }
+    fun isConnected(): Boolean = try { printer?.isConnected() == true } catch (_: Throwable) { false }
 
     private fun bluetoothAdapter(): BluetoothAdapter {
         return BluetoothAdapter.getDefaultAdapter()
@@ -58,11 +58,26 @@ object LabelsPrinterManager {
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) throw SecurityException("Bluetooth permission is required")
         if (!bluetoothAdapter().isEnabled) throw IllegalStateException("Turn on Bluetooth")
-        val sdk = BixolonLabelPrinter(context.applicationContext)
-        val result = sdk.connect(device.address)
+        val sdk = try {
+            BixolonLabelPrinter(context.applicationContext)
+        } catch (error: Throwable) {
+            throw IllegalStateException(
+                "BIXOLON SDK could not start: ${error.message ?: error.javaClass.simpleName}. Check that the SDK native library is installed.",
+                error
+            )
+        }
+        val result = try {
+            sdk.connect(device.address)
+        } catch (error: Throwable) {
+            try { sdk.disconnect() } catch (_: Throwable) { }
+            throw IllegalStateException(
+                "BIXOLON Bluetooth connection failed: ${error.message ?: error.javaClass.simpleName}",
+                error
+            )
+        }
         if (!sdk.isConnected()) {
-            try { sdk.disconnect() } catch (_: Exception) { }
-            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "Could not connect to the printer")
+            try { sdk.disconnect() } catch (_: Throwable) { }
+            throw IllegalStateException(result?.takeIf { it.isNotBlank() } ?: "Could not connect to the printer. Confirm the printer is paired and Bluetooth is enabled.")
         }
         val oldPrinter = printer
         printer = sdk
