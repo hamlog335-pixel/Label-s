@@ -10,8 +10,8 @@ android {
         applicationId = "com.labels.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2"
+        versionCode = 56
+        versionName = "0.56"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
