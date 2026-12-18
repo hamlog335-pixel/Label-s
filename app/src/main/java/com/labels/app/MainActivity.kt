@@ -244,6 +244,7 @@ private fun LabelsApp() {
                         onSelect = { selected = it; screen = "form" },
                         onCustom = { showCustomDialog = true },
                         onRecentPage = { screen = "recent" },
+                        onEditorPage = { screen = "editor" },
                         onSettings = { settings = true }
                     )
                 }
