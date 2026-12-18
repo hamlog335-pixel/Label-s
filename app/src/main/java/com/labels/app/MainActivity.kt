@@ -336,7 +336,7 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                             printing = true
                             Thread {
                                 try {
-                                    val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, quantityText.toIntOrNull()?.coerceIn(1, 999) ?: 1)
+                                    val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, style.nameSize, style.retailSize, style.barcodeHeight, style.codeSize, quantityText.toIntOrNull()?.coerceIn(1, 999) ?: 1)
                                     context.mainExecutor.execute { printing = false; preview = false; status = message }
                                 } catch (e: Exception) {
                                     context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed" }
