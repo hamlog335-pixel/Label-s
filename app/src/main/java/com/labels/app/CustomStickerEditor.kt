@@ -135,6 +135,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     val width = widthText.toIntOrNull()?.coerceIn(1, 200) ?: 50
     val height = heightText.toIntOrNull()?.coerceIn(1, 200) ?: 50
     val selected = layers.getOrNull(selectedLayer)
+    val localDensity = androidx.compose.ui.platform.LocalDensity.current
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +191,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 Modifier.size(frameWidth, frameHeight).clipToBounds()
                     .background(Color.White)
                     .border(
-                        width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) 2.dp else 1.dp,
+                        width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) 2.dp else 1.dp,
                         color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
                         shape = RoundedCornerShape(3.dp)
                     )
