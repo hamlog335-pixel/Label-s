@@ -182,7 +182,7 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             }
             OutlinedButton(
                 onClick = {
-                    textDraft = selected?.text ?: ""
+                    textDraft = ""
                     showTextEditor = true
                 },
                 modifier = Modifier.weight(1f).height(40.dp),
@@ -211,11 +211,19 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         Icon(Icons.Default.ZoomIn, null, tint = Color(0xFF1765E8), modifier = Modifier.size(18.dp))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
-                            onClick = { layers[selectedLayer] = selected.copy(crop = !selected.crop) },
-                            modifier = Modifier.weight(1f).height(34.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) { Text(if (selected.crop) "Fit" else "Crop", fontSize = 11.sp) }
+                        if (selected.text == null) {
+                            OutlinedButton(
+                                onClick = { layers[selectedLayer] = selected.copy(crop = !selected.crop) },
+                                modifier = Modifier.weight(1f).height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text(if (selected.crop) "Fit" else "Crop", fontSize = 11.sp) }
+                        } else {
+                            OutlinedButton(
+                                onClick = { textDraft = selected.text ?: ""; showTextEditor = true },
+                                modifier = Modifier.weight(1f).height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("Edit Text", fontSize = 11.sp) }
+                        }
                         OutlinedButton(
                             onClick = {
                                 if (selectedLayer < layers.lastIndex) {
@@ -290,13 +298,9 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     if (textDraft.isNotBlank()) {
-                        if (selected?.text != null) {
-                            layers[selectedLayer] = selected.copy(text = textDraft)
-                        } else {
-                            val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-                            layers.add(EditorLayer(bitmap = blank, text = textDraft))
-                            selectedLayer = layers.lastIndex
-                        }
+                        val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                        layers.add(EditorLayer(bitmap = blank, text = textDraft))
+                        selectedLayer = layers.lastIndex
                     }
                     showTextEditor = false
                 }) { Text("Apply") }
