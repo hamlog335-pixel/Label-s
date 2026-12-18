@@ -92,7 +92,7 @@ object LabelsPrinterManager {
             val restored = try { reconnectSaved(context) } catch (_: Exception) { false }
             sdk = printer
             if (!restored || sdk == null || !isConnected()) {
-                throw IllegalStateException("محفوظ Could not connect to the printer۔ بلوٹوتھ سیٹنگز میں جا کر دوبارہ منسلک کریں۔")
+                throw IllegalStateException("Could not reconnect to the saved printer. Pair it again in Bluetooth settings.")
             }
         }
         val dpi = 203f
@@ -202,7 +202,7 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
                     TextButton(onClick = {
                         try {
                             context.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } catch (e: Exception) { error = e.message ?: "Turn on Bluetooth نہیں ہو سکا" }
+                        } catch (e: Exception) { error = e.message ?: "Could not turn on Bluetooth" }
                     }) { Text("Turn on Bluetooth") }
                 }
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
