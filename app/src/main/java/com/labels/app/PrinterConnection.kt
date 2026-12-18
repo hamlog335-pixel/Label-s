@@ -192,6 +192,8 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var bluetoothOff by remember { mutableStateOf(false) }
+    val dialogBlue = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
+    val navy = androidx.compose.ui.graphics.Color(0xFF1765E8)
 
     fun scan() {
         loading = true
@@ -218,55 +220,87 @@ fun LabelsPrinterDialog(onDismiss: () -> Unit, onConnected: (String) -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bluetooth Printer") },
+        containerColor = dialogBlue,
+        titleContentColor = androidx.compose.ui.graphics.Color.Black,
+        textContentColor = androidx.compose.ui.graphics.Color.Black,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        title = { Text("Bluetooth Printer", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (loading) CircularProgressIndicator()
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (loading) CircularProgressIndicator(color = navy)
+                error?.let { Text(it, color = androidx.compose.ui.graphics.Color.Black) }
                 if (bluetoothOff) {
-                    TextButton(onClick = {
-                        try {
-                            context.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } catch (e: Exception) { error = e.message ?: "Could not turn on Bluetooth" }
-                    }) { Text("Turn on Bluetooth") }
+                    Button(
+                        onClick = {
+                            try {
+                                context.startActivity(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (e: Exception) { error = e.message ?: "Could not turn on Bluetooth" }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = navy, contentColor = androidx.compose.ui.graphics.Color.White),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    ) { Text("Turn on Bluetooth") }
                 }
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     items(devices) { device ->
                         val name = try { device.name ?: "Printer" } catch (_: SecurityException) { "Printer" }
-                        Card(onClick = {
-                            if (!loading) {
-                                loading = true
-                                Thread {
-                                    try {
-                                        LabelsPrinterManager.connect(context, device)
-                                        context.mainExecutor.execute {
-                                            loading = false
-                                            onConnected(LabelsPrinterManager.connectedName ?: name)
+                        Card(
+                            onClick = {
+                                if (!loading) {
+                                    loading = true
+                                    Thread {
+                                        try {
+                                            LabelsPrinterManager.connect(context, device)
+                                            context.mainExecutor.execute {
+                                                loading = false
+                                                onConnected(LabelsPrinterManager.connectedName ?: name)
+                                            }
+                                        } catch (e: Exception) {
+                                            context.mainExecutor.execute {
+                                                loading = false
+                                                error = e.message ?: "Connection failed"
+                                            }
                                         }
-                                    } catch (e: Exception) {
-                                        context.mainExecutor.execute {
-                                            loading = false
-                                            error = e.message ?: "Connection failed"
-                                        }
-                                    }
-                                }.start()
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) {
+                                    }.start()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)
+                        ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Bluetooth, null)
+                                Icon(Icons.Default.Bluetooth, null, tint = navy)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(name)
-                                    Text(try { device.address } catch (_: Exception) { "" }, style = MaterialTheme.typography.bodySmall)
+                                    Text(name, color = androidx.compose.ui.graphics.Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                    Text(
+                                        try { device.address } catch (_: Exception) { "" },
+                                        color = androidx.compose.ui.graphics.Color.Black,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                 }
-                                Text("Connect")
+                                Text("Connect", color = navy, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { scan() }) { Text("Refresh") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = {
+            Button(
+                onClick = { scan() },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = navy, contentColor = androidx.compose.ui.graphics.Color.White)
+            ) { Text("Refresh", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = navy)
+            ) { Text("Close", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        }
     )
 }
