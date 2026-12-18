@@ -184,9 +184,13 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
         // The sticker preview occupies a stable, independent area. Adding controls or images
         // never changes the preview's alignment or causes the sticker frame to jump.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val ratio = width.toFloat() / height.toFloat().coerceAtLeast(1f)
+            // Use the exact same rounded 203-DPI pixel dimensions as the print bitmap.
+            // This keeps the on-screen sticker boundary and the exported print area identical.
+            val printPixelWidth = stickerMillimetersToPixels(width)
+            val printPixelHeight = stickerMillimetersToPixels(height)
+            val ratio = printPixelWidth.toFloat() / printPixelHeight.toFloat().coerceAtLeast(1f)
             val frameWidth = minOf(maxWidth, maxHeight * ratio)
-            val frameHeight = frameWidth / ratio
+            val frameHeight = minOf(maxHeight, frameWidth / ratio)
             BoxWithConstraints(
                 Modifier.size(frameWidth, frameHeight).clipToBounds()
                     .background(Color.White)
@@ -586,9 +590,12 @@ private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvas
     return bounds.left < 0f || bounds.top < 0f || bounds.right > canvasWidth || bounds.bottom > canvasHeight
 }
 
+private fun stickerMillimetersToPixels(sizeMm: Int): Int =
+    (sizeMm / 25.4f * 203f).toInt().coerceAtLeast(1)
+
 private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm: Int): Bitmap {
-    val w = (widthMm / 25.4f * 203f).toInt().coerceAtLeast(1)
-    val h = (heightMm / 25.4f * 203f).toInt().coerceAtLeast(1)
+    val w = stickerMillimetersToPixels(widthMm)
+    val h = stickerMillimetersToPixels(heightMm)
     val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(result); canvas.drawColor(AndroidColor.WHITE)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
