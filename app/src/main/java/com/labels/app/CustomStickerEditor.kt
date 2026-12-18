@@ -140,8 +140,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFF1765A8)) }
             Text("Editor", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765A8))
-            IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo", tint = Color(0xFF1765A8)) }
-            IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo", tint = Color(0xFF1765A8)) }
+            Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5FB)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD8E2F0))) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty(), modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Undo, "Undo", tint = if (undoStack.isNotEmpty()) Color(0xFF1765A8) else Color.LightGray) }
+                    IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty(), modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Redo, "Redo", tint = if (redoStack.isNotEmpty()) Color(0xFF1765A8) else Color.LightGray) }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = "Design saved." } catch (e: Exception) { status = e.message ?: "Save failed." } }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
@@ -154,7 +158,27 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Size", fontSize = 12.sp)
             }
         }
-        Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth().height(24.dp), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(30 to 19, 38 to 28, 50 to 50).forEach { preset ->
+                val active = width == preset.first && height == preset.second
+                OutlinedButton(
+                    onClick = { widthText = preset.first.toString(); heightText = preset.second.toString(); status = null },
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (active) Color(0xFFEAF2FF) else Color.White,
+                        contentColor = if (active) Color(0xFF1765E8) else Color(0xFF526174)
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFF1765E8) else Color(0xFFD5DDE8))
+                ) {
+                    Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("${preset.first}×${preset.second}", fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
+        Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth().height(19.dp), textAlign = TextAlign.Center, color = Color.Gray, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
 
         // The sticker preview occupies a stable, independent area. Adding controls or images
         // never changes the preview's alignment or causes the sticker frame to jump.
@@ -165,7 +189,11 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             BoxWithConstraints(
                 Modifier.size(frameWidth, frameHeight).clipToBounds()
                     .background(Color.White)
-                    .border(1.dp, Color(0xFF9AA7B8), RoundedCornerShape(3.dp))
+                    .border(
+                        width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) 2.dp else 1.dp,
+                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
+                        shape = RoundedCornerShape(3.dp)
+                    )
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -259,16 +287,21 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F7FC))
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Text("Position", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowUpward, "Move up", tint = Color(0xFF1765E8)) }
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowBack, "Move left", tint = Color(0xFF1765E8)) }
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowForward, "Move right", tint = Color(0xFF1765E8)) }
-                        IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.ArrowDownward, "Move down", tint = Color(0xFF1765E8)) }
+                        Spacer(Modifier.width(8.dp))
+                        Surface(shape = RoundedCornerShape(11.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD8E2F0))) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 3.dp)) {
+                                IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowUpward, "Move up", tint = Color(0xFF1765E8), modifier = Modifier.size(19.dp)) }
+                                IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x - 0.04f).coerceAtLeast(-1.5f)) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, "Move left", tint = Color(0xFF1765E8), modifier = Modifier.size(19.dp)) }
+                                IconButton(onClick = { layers[selectedLayer] = selected.copy(x = (selected.x + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowForward, "Move right", tint = Color(0xFF1765E8), modifier = Modifier.size(19.dp)) }
+                                IconButton(onClick = { layers[selectedLayer] = selected.copy(y = (selected.y + 0.04f).coerceAtMost(1.5f)) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowDownward, "Move down", tint = Color(0xFF1765E8), modifier = Modifier.size(19.dp)) }
+                            }
+                        }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Default.ZoomOut, null, tint = Color(0xFF1765E8), modifier = Modifier.size(18.dp))
-                        Slider(value = selected.zoom, onValueChange = { layers[selectedLayer] = selected.copy(zoom = it) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
+                        Slider(value = selected.zoom, onValueChange = { layers[selectedLayer] = selected.copy(zoom = it) }, valueRange = 0.25f..3f, modifier = Modifier.width(160.dp))
                         Icon(Icons.Default.ZoomIn, null, tint = Color(0xFF1765E8), modifier = Modifier.size(18.dp))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -499,6 +532,37 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             }
         }
     }
+}
+
+
+private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvasHeight: Float, density: Float, fontScale: Float): Boolean {
+    val cx = canvasWidth / 2f + layer.x * canvasWidth
+    val cy = canvasHeight / 2f + layer.y * canvasHeight
+    val bounds = if (layer.text != null) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = layer.fontSize * layer.zoom * density * fontScale
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        val lines = layer.text.split("\\n")
+        val textWidth = (lines.maxOfOrNull { paint.measureText(it) } ?: 0f).coerceAtLeast(1f)
+        val textHeight = (paint.fontMetrics.descent - paint.fontMetrics.ascent) * lines.size.coerceAtLeast(1)
+        val left = when (layer.textAlign) { 0 -> cx; 2 -> cx - textWidth; else -> cx - textWidth / 2f }
+        RectF(left, cy - textHeight / 2f, left + textWidth, cy + textHeight / 2f)
+    } else {
+        val fit = if (layer.crop) max(canvasWidth / layer.bitmap.width, canvasHeight / layer.bitmap.height)
+            else min(canvasWidth / layer.bitmap.width, canvasHeight / layer.bitmap.height)
+        val dw = layer.bitmap.width * fit * layer.zoom
+        val dh = layer.bitmap.height * fit * layer.zoom
+        val left = cx - dw / 2f
+        val top = cy - dh / 2f
+        val radians = Math.toRadians(layer.rotation.toDouble())
+        val cos = kotlin.math.abs(kotlin.math.cos(radians)).toFloat()
+        val sin = kotlin.math.abs(kotlin.math.sin(radians)).toFloat()
+        val rotatedW = dw * cos + dh * sin
+        val rotatedH = dw * sin + dh * cos
+        RectF(cx - rotatedW / 2f, cy - rotatedH / 2f, cx + rotatedW / 2f, cy + rotatedH / 2f)
+    }
+    return bounds.left < 0f || bounds.top < 0f || bounds.right > canvasWidth || bounds.bottom > canvasHeight
 }
 
 private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm: Int): Bitmap {
