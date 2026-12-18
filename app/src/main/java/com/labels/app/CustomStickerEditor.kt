@@ -544,7 +544,7 @@ private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvas
             textSize = layer.fontSize * layer.zoom * density * fontScale
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
-        val lines = layer.text.split("\\n")
+        val lines = layer.text.split("\n")
         val textWidth = (lines.maxOfOrNull { paint.measureText(it) } ?: 0f).coerceAtLeast(1f)
         val textHeight = (paint.fontMetrics.descent - paint.fontMetrics.ascent) * lines.size.coerceAtLeast(1)
         val left = when (layer.textAlign) { 0 -> cx; 2 -> cx - textWidth; else -> cx - textWidth / 2f }
