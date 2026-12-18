@@ -438,18 +438,20 @@ internal fun createStickerBitmap(
     val shortSide = minOf(width, height).toFloat()
     val maxTextWidth = width * 0.94f
 
-    textPaint.textSize = (shortSide * 0.13f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.19f)
+    // Slightly enlarge the Urdu item name while keeping it centered.
+    textPaint.textSize = (shortSide * 0.15f * (nameSize / 11f)).coerceIn(8f, shortSide * 0.22f)
     if (name.isNotEmpty() && textPaint.measureText(name) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(name)
     }
     canvas.drawText(name, width / 2f, height * 0.19f, textPaint)
 
+    // Move MRP a little closer to the barcode without touching its bars.
     textPaint.textSize = (shortSide * 0.10f * (retailSize / 13f)).coerceIn(8f, shortSide * 0.17f)
     val priceText = "MRP $retail"
     if (textPaint.measureText(priceText) > maxTextWidth) {
         textPaint.textSize *= maxTextWidth / textPaint.measureText(priceText)
     }
-    canvas.drawText(priceText, width / 2f, height * 0.39f, textPaint)
+    canvas.drawText(priceText, width / 2f, height * 0.425f, textPaint)
 
     // Keep the machine-readable barcode payload unchanged (no spaces).
     val barcodeWidth = (width * 0.90f).toInt().coerceAtLeast(80)
@@ -486,11 +488,13 @@ internal fun createStickerBitmap(
     }
 
     val humanCode = code.toDigitGroups()
-    textPaint.textSize = (shortSide * 0.075f * (codeSize / 8f)).coerceIn(7f, shortSide * 0.12f)
-    if (textPaint.measureText(humanCode) > maxTextWidth) {
-        textPaint.textSize *= maxTextWidth / textPaint.measureText(humanCode)
-    }
-    canvas.drawText(humanCode, width / 2f, height * 0.97f, textPaint)
+    textPaint.textSize = (shortSide * 0.095f * (codeSize / 8f)).coerceIn(7f, shortSide * 0.15f)
+    // Fit the readable digits exactly across the barcode width. The horizontal
+    // scale is recalculated from the actual text, so short and long codes adapt.
+    val measuredCodeWidth = textPaint.measureText(humanCode).coerceAtLeast(1f)
+    textPaint.textScaleX = barcodeWidth.toFloat() / measuredCodeWidth
+    canvas.drawText(humanCode, width / 2f, height * 0.965f, textPaint)
+    textPaint.textScaleX = 1f
     return bitmap
 }
 
