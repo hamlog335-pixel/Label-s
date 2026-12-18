@@ -170,7 +170,9 @@ object LabelsPrinterManager {
             sdk.clearBuffer()
             sdk.setWidth(w)
             sdk.setLength(h, 0, media, 0)
-            val drawResult = sdk.drawBitmap(bitmap, 0, 0, w, h, true)
+            // SDK signature: drawBitmap(bitmap, x, y, width, brightness level, dithering).
+            // Keep the 203-dpi bitmap at native width; use documented brightness level 80 and disable dithering for crisp black/white artwork.
+            val drawResult = sdk.drawBitmap(bitmap, 0, 0, w, 80, false)
             if (drawResult != 0) throw IllegalStateException("Could not prepare label: $drawResult")
             sdk.setAutoCutter(prefs.getString("cutting_option", "Tear off") == "Cut", prefs.getInt("auto_counting", 1).coerceAtLeast(1))
             val printResult = sdk.print(prefs.getInt("print_sets", 1).coerceIn(1, 999), copies.coerceIn(1, 999))
