@@ -126,7 +126,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         layers.add(EditorLayer(bitmap))
                         selectedLayer = layers.lastIndex
                         status = null
-                    } else status = "یہ تصویر کھولی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔"
+                    } else status = "Could not open this image. Please select another image."
                 }
             } catch (e: Exception) { status = "Image could not be loaded: " + (e.message ?: "Unknown error") }
         }
