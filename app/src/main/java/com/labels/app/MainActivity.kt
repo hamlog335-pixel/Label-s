@@ -173,6 +173,7 @@ private fun LabelsApp() {
         })
     }
     var editorDesignToOpen by remember { mutableStateOf<String?>(null) }
+    var editorImageToOpen by remember { mutableStateOf<String?>(null) }
     var screen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf(LabelStyle()) }
@@ -271,6 +272,7 @@ private fun LabelsApp() {
                         onRecent = { item ->
                             if (item.kind == "editor") {
                                 editorDesignToOpen = item.editorDesignPath
+                                editorImageToOpen = item.editorImagePath
                                 screen = "editor"
                             } else {
                                 selected = StickerSize(item.sizeLabel, item.width, item.height)
@@ -311,6 +313,7 @@ private fun LabelsApp() {
                         onEdit = { item ->
                             if (item.kind == "editor") {
                                 editorDesignToOpen = item.editorDesignPath
+                                editorImageToOpen = item.editorImagePath
                                 screen = "editor"
                             } else {
                                 selected = StickerSize(item.sizeLabel, item.width, item.height)
@@ -324,7 +327,8 @@ private fun LabelsApp() {
                     )
                     "editor" -> EditorScreen(
                         initialDesignPath = editorDesignToOpen,
-                        onBack = { editorDesignToOpen = null; screen = "home" }
+                        initialImagePath = editorImageToOpen,
+                        onBack = { editorDesignToOpen = null; editorImageToOpen = null; screen = "home" }
                     )
                     else -> HomeScreen(
                         onSelect = { selected = it; screen = "form" },
@@ -493,8 +497,8 @@ private fun HomeScreen(onSelect: (StickerSize) -> Unit, onCustom: () -> Unit, on
 }
 
 @Composable
-private fun EditorScreen(initialDesignPath: String? = null, onBack: () -> Unit) {
-    CustomStickerEditorScreen(initialDesignPath = initialDesignPath, onBack = onBack)
+private fun EditorScreen(initialDesignPath: String? = null, initialImagePath: String? = null, onBack: () -> Unit) {
+    CustomStickerEditorScreen(initialDesignPath = initialDesignPath, initialImagePath = initialImagePath, onBack = onBack)
 }
 
 @Composable
