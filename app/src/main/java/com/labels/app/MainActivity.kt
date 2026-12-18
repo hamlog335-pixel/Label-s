@@ -54,7 +54,7 @@ import com.google.zxing.MultiFormatWriter
 private data class StickerSize(val label: String, val width: Int, val height: Int)
 private val sizes = listOf(
     StickerSize("30 × 19", 30, 19),
-    StickerSize("38 × 28", 38, 28),
+    StickerSize("28 × 38", 28, 38),
     StickerSize("50 × 50", 50, 50)
 )
 private data class LabelData(val name: String, val purchase: String, val retail: String, val code: String)
@@ -92,7 +92,8 @@ private fun LabelsApp() {
     BackHandler(enabled = screen != "home" || settings) {
         if (settings) settings = false
         else when (screen) {
-            "editor" -> screen = "form"
+            "editor" -> screen = "result"
+            "result" -> screen = "form"
             "form" -> { screen = "home"; selected = null }
             else -> screen = "home"
         }
@@ -116,10 +117,11 @@ private fun LabelsApp() {
                             val pricePart = retail.trim().toDoubleOrNull()?.toInt()?.coerceIn(0, 99)?.toString()?.padStart(2, '0') ?: "00"
                             val code = datePart + pricePart
                             label = LabelData(name, purchase, retail, code)
-                            screen = "editor"
+                            screen = "result"
                         }
                     )
-                    "editor" -> EditorScreen(selected!!, label!!, style, onBack = { screen = "form" }, onStyle = { style = it })
+                    "result" -> GeneratedResultScreen(size = selected!!, data = label!!, style = style, onBack = { screen = "form" }, onEditor = { screen = "editor" }, onClear = { label = null; screen = "form" })
+                    "editor" -> EditorScreen(selected!!, label!!, style, onBack = { screen = "result" }, onStyle = { style = it })
                     else -> PreviewScreen(selected!!) { screen = "home"; selected = null }
                 }
             }
@@ -198,6 +200,44 @@ private fun InputScreen(size: StickerSize, onBack: () -> Unit, onGenerate: (Stri
     }
 }
 
+@Composable
+private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onEditor: () -> Unit, onClear: () -> Unit) {
+    val context = LocalContext.current
+    var preview by remember { mutableStateOf(false) }
+    var quantity by remember { mutableStateOf("1") }
+    var printing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        TopBar("تیار شدہ اسٹیکر", onBack = onBack)
+        Text("${size.label} mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
+        Text("کوڈ: ${data.code.chunked(2).joinToString(" ")}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = navy)
+        status?.let { Text(it, color = Color(0xFF15803D), fontSize = 12.sp) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Button(onClick = { preview = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Direct Print", fontSize = 11.sp) }
+            OutlinedButton(onClick = { context.getSharedPreferences("labels_saved_items", 0).edit().putString("last_label", listOf(data.name, data.purchase, data.retail, data.code, size.width, size.height).joinToString("|")).apply(); status = "اسٹیکر محفوظ ہوگیا" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Save", fontSize = 11.sp) }
+            OutlinedButton(onClick = onEditor, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Editor", fontSize = 11.sp) }
+            TextButton(onClick = onClear, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Clear", fontSize = 11.sp) }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    if (preview) {
+        AlertDialog(onDismissRequest = { if (!printing) preview = false }, title = { Text("پرنٹ سے پہلے پریویو") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF1F3F6), RoundedCornerShape(8.dp)).padding(12.dp), contentAlignment = Alignment.Center) { GeneratedSticker(size, data, style) }
+                Text("سائز: ${size.label} mm")
+                OutlinedTextField(value = quantity, onValueChange = { quantity = it.filter(Char::isDigit).take(3) }, label = { Text("کتنی کاپیاں پرنٹ کرنی ہیں؟") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            } },
+            confirmButton = { Button(enabled = !printing && (quantity.toIntOrNull() ?: 0) in 1..999, onClick = {
+                printing = true
+                Thread {
+                    try { val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, quantity.toInt()); context.mainExecutor.execute { printing = false; preview = false; status = message } }
+                    catch (e: Exception) { context.mainExecutor.execute { printing = false; status = e.message ?: "پرنٹنگ ناکام" } }
+                }.start()
+            }) { Text(if (printing) "پرنٹ ہو رہا ہے..." else "پرنٹ کریں") } },
+            dismissButton = { TextButton(onClick = { if (!printing) preview = false }) { Text("واپس") } })
+    }
+}
 @Composable
 private fun EditorScreen(size: StickerSize, data: LabelData, style: LabelStyle, onBack: () -> Unit, onStyle: (LabelStyle) -> Unit) {
     var selectedPart by remember { mutableStateOf("name") }
