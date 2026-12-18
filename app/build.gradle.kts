@@ -21,6 +21,8 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation(files("libs/BixolonLabelPrinterLibrary_V2.1.3.jar"))
+    implementation(files("libs/libcommon_V1.4.6.jar"))
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.material3:material3")
