@@ -192,8 +192,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     .background(Color.White)
                     .border(
                         width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) 2.dp else 1.dp,
-                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
-                        shape = RoundedCornerShape(3.dp)
+                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020)
                     )
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
