@@ -60,7 +60,7 @@ import kotlin.math.min
 private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1)
 
 @Composable
-fun CustomStickerEditorScreen(initialDesignPath: String? = null, onBack: () -> Unit) {
+fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePath: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val layers = remember { mutableStateListOf<EditorLayer>() }
     var selectedLayer by remember { mutableIntStateOf(0) }
@@ -83,18 +83,25 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, onBack: () -> U
     var imageRotation by remember { mutableFloatStateOf(0f) }
     var showOpenDesign by remember { mutableStateOf(false) }
     var savedDesigns by remember { mutableStateOf<List<File>>(emptyList()) }
-    LaunchedEffect(initialDesignPath) {
-        if (!initialDesignPath.isNullOrBlank()) {
-            try {
+    LaunchedEffect(initialDesignPath, initialImagePath) {
+        try {
+            if (!initialDesignPath.isNullOrBlank()) {
                 val loaded = loadEditorDesign(context, File(initialDesignPath))
                 layers.clear()
                 layers.addAll(loaded.first)
                 widthText = loaded.second.first.toString()
                 heightText = loaded.second.second.toString()
                 selectedLayer = 0
-            } catch (e: Exception) {
-                status = e.message ?: "Could not open this recent design."
+            } else if (!initialImagePath.isNullOrBlank()) {
+                val bitmap = BitmapFactory.decodeFile(initialImagePath)
+                if (bitmap != null) {
+                    layers.clear()
+                    layers.add(EditorLayer(bitmap))
+                    selectedLayer = 0
+                }
             }
+        } catch (e: Exception) {
+            status = e.message ?: "Could not open this recent design."
         }
     }
     val undoStack = remember { mutableStateListOf<List<EditorLayer>>() }
