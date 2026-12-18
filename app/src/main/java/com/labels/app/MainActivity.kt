@@ -869,7 +869,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     val prefs = remember { context.getSharedPreferences("labels_app_settings", 0) }
     remember { if (!prefs.getBoolean("print_density_v62_migrated", false)) { if (prefs.getInt("print_density", 14) == 14) prefs.edit().putInt("print_density", 16).apply(); prefs.edit().putBoolean("print_density_v62_migrated", true).apply() } }
     var direction by remember { mutableStateOf(prefs.getString("print_direction", "Top to bottom") ?: "Top to bottom") }
-    var sets by remember { mutableStateOf(prefs.getInt("print_sets", 1).toString()) }
     var speed by remember { mutableStateOf(prefs.getString("print_speed", "4.0") ?: "4.0") }
     var density by remember { mutableStateOf(prefs.getInt("print_density", 16).toString()) }
     var sensor by remember { mutableStateOf(prefs.getString("sensor_type", "Direct Thermal") ?: "Direct Thermal") }
@@ -900,7 +899,6 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
     fun persist() {
         prefs.edit()
             .putString("print_direction", direction)
-            .putInt("print_sets", sets.toIntOrNull() ?: 1)
             .putString("print_speed", speed)
             .putInt("print_density", density.toIntOrNull() ?: 16)
             .putString("sensor_type", sensor)
@@ -944,22 +942,21 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         SettingsChoiceRow("Print direction", direction, listOf("Top to bottom", "Bottom to top", "Left to right", "Right to left")) { direction = it }
 
         SettingsSectionTitle("Print options")
-        SettingsValueRow("Sets", sets, { sets = it.filter(Char::isDigit).take(3) }, "1")
         SettingsChoiceRow("Print speed (IPS)", speed, listOf("2.5", "3.0", "4.0", "5.0", "6.0")) { speed = it }
         SettingsValueRow("Printing density", density, { density = it.filter(Char::isDigit).take(2) }, "14")
 
         var advancedExpanded by remember { mutableStateOf(false) }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(10.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF555555)),
+            shape = RoundedCornerShape(2.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().clickable { advancedExpanded = !advancedExpanded }.padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clickable { advancedExpanded = !advancedExpanded }.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Advanced Printing Options", Modifier.weight(1f), color = navy, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Icon(if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (advancedExpanded) "Collapse" else "Expand", tint = navy)
+                Text("Advanced Printing Options", Modifier.weight(1f), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Icon(if (advancedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (advancedExpanded) "Collapse" else "Expand", tint = Color.White)
             }
             AnimatedVisibility(visible = advancedExpanded) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -976,8 +973,7 @@ private fun SettingsScreen(style: LabelStyle, onStyle: (LabelStyle) -> Unit, onB
         }
 
         Button(onClick = {
-            val valid = (sets.toIntOrNull() ?: 0) in 1..999 &&
-                (density.toIntOrNull() ?: 0) in 1..20 &&
+            val valid = (density.toIntOrNull() ?: 0) in 1..20 &&
                 (autoCounting.toIntOrNull() ?: 0) in 0..999 &&
                 margin.count { it == ':' } == 1
             if (valid) {
