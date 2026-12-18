@@ -60,10 +60,24 @@ import kotlin.math.min
 private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1)
 
 @Composable
-fun CustomStickerEditorScreen(onBack: () -> Unit) {
+fun CustomStickerEditorScreen(initialDesignPath: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val layers = remember { mutableStateListOf<EditorLayer>() }
     var selectedLayer by remember { mutableIntStateOf(0) }
+    LaunchedEffect(initialDesignPath) {
+        if (!initialDesignPath.isNullOrBlank()) {
+            try {
+                val loaded = loadEditorDesign(context, File(initialDesignPath))
+                layers.clear()
+                layers.addAll(loaded.first)
+                widthText = loaded.second.first.toString()
+                heightText = loaded.second.second.toString()
+                selectedLayer = 0
+            } catch (e: Exception) {
+                status = e.message ?: "Could not open this recent design."
+            }
+        }
+    }
     var widthText by remember { mutableStateOf("50") }
     var heightText by remember { mutableStateOf("50") }
     var showResize by remember { mutableStateOf(false) }
@@ -461,7 +475,8 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                             try {
                                 val result = LabelsPrinterManager.printCustomBitmap(context, image, width, height, copies)
                                 context.mainExecutor.execute {
-                                    saveEditorRecent(context, image, width, height)
+                                    val designFile = saveEditorDesign(context, layers.toList(), width, height)
+                                    saveEditorRecent(context, image, width, height, designFile)
                                     printing = false; status = result; preview = false
                                     previewBitmap?.recycle(); previewBitmap = null
                                 }
@@ -511,7 +526,7 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
     return result
 }
 
-private fun saveEditorRecent(context: android.content.Context, bitmap: Bitmap, width: Int, height: Int) {
+private fun saveEditorRecent(context: android.content.Context, bitmap: Bitmap, width: Int, height: Int, designFile: File) {
     try {
         val dir = File(context.filesDir, "editor_recent").apply { mkdirs() }
         val file = File(dir, "editor_" + System.currentTimeMillis() + ".png")
@@ -519,13 +534,13 @@ private fun saveEditorRecent(context: android.content.Context, bitmap: Bitmap, w
         val prefs = context.getSharedPreferences("labels_editor_recent", 0)
         val array = org.json.JSONArray(prefs.getString("items", "[]"))
         val next = org.json.JSONArray()
-        next.put(org.json.JSONObject().apply { put("path", file.absolutePath); put("width", width); put("height", height); put("time", System.currentTimeMillis()) })
+        next.put(org.json.JSONObject().apply { put("path", file.absolutePath); put("designPath", designFile.absolutePath); put("width", width); put("height", height); put("time", System.currentTimeMillis()) })
         for (i in 0 until minOf(array.length(), 19)) next.put(array.getJSONObject(i))
         prefs.edit().putString("items", next.toString()).apply()
     } catch (_: Exception) { }
 }
 
-private fun saveEditorDesign(context: android.content.Context, layers: List<EditorLayer>, width: Int, height: Int) {
+private fun saveEditorDesign(context: android.content.Context, layers: List<EditorLayer>, width: Int, height: Int): File {
     val dir = File(context.filesDir, "editor_designs").apply { mkdirs() }
     val id = "design_" + System.currentTimeMillis()
     val items = org.json.JSONArray()
@@ -540,7 +555,9 @@ private fun saveEditorDesign(context: android.content.Context, layers: List<Edit
         }
         items.put(item)
     }
-    File(dir, "$id.json").writeText(org.json.JSONObject().put("width", width).put("height", height).put("layers", items).toString())
+    val designFile = File(dir, "$id.json")
+    designFile.writeText(org.json.JSONObject().put("width", width).put("height", height).put("layers", items).toString())
+    return designFile
 }
 private fun loadEditorDesign(context: android.content.Context, file: File): Pair<List<EditorLayer>, Pair<Int, Int>> {
     val json = org.json.JSONObject(file.readText())
