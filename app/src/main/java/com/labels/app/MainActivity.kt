@@ -68,8 +68,9 @@ private data class LabelStyle(
     val isFixed: Boolean = false
 )
 
-private val navy = Color(0xFF19365B)
-private val page = Color(0xFFF4F6FA)
+private val navy = Color(0xFF1765E8)
+private val page = Color(0xFFF7F9FD)
+private val lightBlue = Color(0xFFEAF2FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,26 +152,67 @@ private fun TopBar(title: String, onBack: (() -> Unit)? = null, onSettings: (() 
 
 @Composable
 private fun HomeScreen(onSelect: (StickerSize) -> Unit, onSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        TopBar("Labels", onSettings = onSettings)
-        Text("اسٹیکر کا سائز منتخب کریں", Modifier.align(Alignment.CenterHorizontally), fontSize = 15.sp, color = Color(0xFF68778C))
-        Spacer(Modifier.height(28.dp))
-        sizes.forEach { item ->
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(42.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Label Sticker", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                Text("Design • Customize • Print", fontSize = 12.sp, color = Color.Gray)
+            }
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = navy) }
+        }
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = navy)
+        ) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Create Your\nLabel Sticker", fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Design your own sticker\nand print it easily.", fontSize = 15.sp, color = Color.White)
+                Text("Select a label size below", fontSize = 13.sp, color = Color.White)
+            }
+        }
+        Text("Choose Label Size", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+        sizes.forEachIndexed { index, item ->
             Card(
-                Modifier.fillMaxWidth().height(108.dp).clickable { onSelect(item) },
+                onClick = { onSelect(item) },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(2.dp)
+                colors = CardDefaults.cardColors(containerColor = if (index == 2) Color.White else Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text(item.label, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = navy)
-                        Text(if (item.width == 50) "اسٹیکر پریویو" else "خودکار اسٹیکر بنائیں", fontSize = 13.sp, color = Color(0xFF758398))
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.LocalOffer, null, tint = navy, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.label + " mm", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                        Text(
+                            when (index) {
+                                0 -> "Automatic Price Sticker"
+                                1 -> "Automatic Price Sticker"
+                                else -> "Coming Soon"
+                            },
+                            fontSize = 12.sp, color = Color.Gray
+                        )
                     }
-                    Text("›", fontSize = 32.sp, color = navy)
+                    Text("›", fontSize = 30.sp, color = navy)
                 }
             }
-            Spacer(Modifier.height(14.dp))
+        }
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = lightBlue)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Bluetooth, null, tint = navy, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Connect your Bluetooth label printer from Settings.", fontSize = 12.sp, color = Color(0xFF17233D))
+            }
         }
     }
 }
