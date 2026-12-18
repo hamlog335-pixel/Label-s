@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -140,12 +141,17 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                 layers.forEachIndexed { index, layer ->
                     val dragModifier = if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
-                        detectDragGestures(onDragStart = { rememberUndo() }) { change, dragAmount ->
-                            change.consume()
-                            val current = layers.getOrNull(index) ?: return@detectDragGestures
-                            val nextX = (current.x + dragAmount.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
-                            val nextY = (current.y + dragAmount.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
-                            layers[index] = current.copy(x = nextX, y = nextY)
+                        var recordedGesture = false
+                        detectTransformGestures { _, pan, zoomChange, rotationChange ->
+                            if (!recordedGesture) { rememberUndo(); recordedGesture = true }
+                            val current = layers.getOrNull(index) ?: return@detectTransformGestures
+                            val nextX = (current.x + pan.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            val nextY = (current.y + pan.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            layers[index] = current.copy(
+                                x = nextX, y = nextY,
+                                zoom = (current.zoom * zoomChange).coerceIn(0.25f, 4f),
+                                rotation = (current.rotation + rotationChange).coerceIn(-180f, 180f)
+                            )
                         }
                     } else Modifier
                     if (layer.text == null) {
@@ -278,7 +284,6 @@ fun CustomStickerEditorScreen(onBack: () -> Unit) {
                         OutlinedButton(
                             onClick = {
                                 rememberUndo()
-                                if (selected.text == null && !selected.bitmap.isRecycled) selected.bitmap.recycle()
                                 layers.removeAt(selectedLayer)
                                 selectedLayer = (selectedLayer - 1).coerceAtLeast(0)
                             },
