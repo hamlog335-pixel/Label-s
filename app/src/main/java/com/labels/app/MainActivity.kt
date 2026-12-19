@@ -326,6 +326,15 @@ private fun LabelsApp() {
                                 formRetail = item.data.retail
                                 screen = "result"
                             }
+                        },
+                        onClearAll = {
+                            recentItems.filter { it.kind == "editor" }.forEach { item ->
+                                item.editorImagePath?.let { java.io.File(it).delete() }
+                                item.editorDesignPath?.let { java.io.File(it).delete() }
+                            }
+                            recentItems = emptyList()
+                            prefs.edit().clear().apply()
+                            context.getSharedPreferences("labels_editor_recent", 0).edit().putString("items", "[]").apply()
                         }
                     )
                     "editor" -> EditorScreen(
@@ -510,12 +519,23 @@ private fun RecentScreen(
     onBack: () -> Unit,
     onRecent: (RecentSticker) -> Unit,
     onDelete: (RecentSticker) -> Unit,
-    onEdit: (RecentSticker) -> Unit
+    onEdit: (RecentSticker) -> Unit,
+    onClearAll: () -> Unit
 ) {
     var actionItemId by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<RecentSticker?>(null) }
+    var showClearAllConfirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         TopBar("Recent History", onBack = onBack)
+        if (recentItems.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showClearAllConfirm = true }) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = navy)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Clear All", color = navy)
+                }
+            }
+        }
         if (recentItems.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No recent history yet", color = Color.Gray)
@@ -569,13 +589,38 @@ private fun RecentScreen(
     pendingDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete item?") },
+            containerColor = lightBlue,
+            titleContentColor = navy,
+            textContentColor = Color(0xFF243B53),
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Delete item?", fontWeight = FontWeight.Bold) },
             text = { Text("Are you sure you want to delete this item from Recent?") },
             confirmButton = {
-                TextButton(onClick = { onDelete(item); pendingDelete = null }) { Text("Yes") }
+                Button(onClick = { onDelete(item); pendingDelete = null }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = navy, contentColor = Color.White)) { Text("Yes") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("No") }
+                OutlinedButton(onClick = { pendingDelete = null }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = navy)) { Text("No") }
+            }
+        )
+    }
+    if (showClearAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearAllConfirm = false },
+            containerColor = lightBlue,
+            titleContentColor = navy,
+            textContentColor = Color(0xFF243B53),
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Clear Recent History?", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete all items from Recent?") },
+            confirmButton = {
+                Button(onClick = { onClearAll(); showClearAllConfirm = false }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = navy, contentColor = Color.White)) { Text("Yes") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showClearAllConfirm = false }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = navy)) { Text("No") }
             }
         )
     }
