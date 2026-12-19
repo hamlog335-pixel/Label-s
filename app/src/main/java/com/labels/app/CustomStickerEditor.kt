@@ -207,8 +207,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         detectTransformGestures { _, pan, zoomChange, rotationChange ->
                             if (!recordedGesture) { rememberUndo(); recordedGesture = true }
                             val current = layers.getOrNull(index) ?: return@detectTransformGestures
-                            val nextX = (current.x + pan.x / size.width.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
-                            val nextY = (current.y + pan.y / size.height.coerceAtLeast(1)).coerceIn(-1.5f, 1.5f)
+                            // Drag distance is normalized against the full sticker canvas,
+                            // not the selected text/image bounds. This prevents small text
+                            // layers from racing across the canvas under a short finger movement.
+                            // A 0.5 sensitivity gives finer placement while retaining direct touch.
+                            val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
+                            val nextY = (current.y + (pan.y / canvasHeight) * 0.5f).coerceIn(-0.5f, 0.5f)
                             layers[index] = current.copy(
                                 x = nextX, y = nextY,
                                 zoom = (current.zoom * zoomChange).coerceIn(0.25f, 4f),
