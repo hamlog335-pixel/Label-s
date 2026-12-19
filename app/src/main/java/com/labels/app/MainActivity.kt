@@ -701,9 +701,17 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                             Thread {
                                 try {
                                     val message = LabelsPrinterManager.printSticker(context, size.width, size.height, data.name, data.purchase, data.retail, data.code, style.nameSize, style.retailSize, style.barcodeHeight, style.codeSize, quantityText.toIntOrNull()?.coerceIn(1, 999) ?: 1)
-                                    context.mainExecutor.execute { printing = false; preview = false; status = message }
+                                    context.mainExecutor.execute { printing = false; status = "Print Successfully" }
                                 } catch (e: Exception) {
-                                    context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed" }
+                                    context.mainExecutor.execute {
+                                        printing = false
+                                        val detail = e.message.orEmpty()
+                                        status = when {
+                                            detail.contains("bluetooth", true) || detail.contains("reconnect", true) || detail.contains("paired printer", true) -> "Bluetooth Connection Not Available"
+                                            detail.contains("printer", true) || detail.contains("connection", true) -> "Printer Not Available"
+                                            else -> "Print Failed"
+                                        }
+                                    }
                                 }
                             }.start()
                         },
@@ -712,7 +720,10 @@ private fun GeneratedResultScreen(size: StickerSize, data: LabelData, style: Lab
                     ) {
                         Text(if (printing) "Sending to printer..." else "Print", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("Make sure your label printer is connected.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp, color = Color.Gray)
+                    status?.let { message ->
+                        Text(message, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (message == "Print Successfully") Color(0xFF15803D) else Color(0xFFDC2626))
+                    }
                 }
             }
         }
