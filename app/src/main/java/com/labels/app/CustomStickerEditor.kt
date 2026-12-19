@@ -230,7 +230,10 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         Text(
                             text = layer.text,
                             color = Color.Black,
-                            fontSize = (layer.fontSize * layer.zoom).sp,
+                            // Editor text uses the same pixel size as renderEditorBitmap().
+                            // Convert px to sp here so Compose's density/fontScale conversion
+                            // does not enlarge or shrink text relative to the printed bitmap.
+                            fontSize = (layer.fontSize * layer.zoom / (localDensity.density * localDensity.fontScale)).sp,
                             fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
                             textAlign = when (layer.textAlign) { 0 -> TextAlign.Start; 2 -> TextAlign.End; else -> TextAlign.Center },
                             modifier = Modifier.align(Alignment.Center).graphicsLayer {
@@ -565,7 +568,8 @@ private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvas
     val cy = canvasHeight / 2f + layer.y * canvasHeight
     val bounds = if (layer.text != null) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = layer.fontSize * layer.zoom * density * fontScale
+            // Match renderEditorBitmap(): fontSize is already in 203-DPI bitmap pixels.
+            textSize = layer.fontSize * layer.zoom
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
         val lines = layer.text.split("\n")
