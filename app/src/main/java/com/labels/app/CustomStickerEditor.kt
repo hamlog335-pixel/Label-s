@@ -1083,12 +1083,37 @@ private fun saveEditorRecent(context: android.content.Context, bitmap: Bitmap, w
         val dir = File(context.filesDir, "editor_recent").apply { mkdirs() }
         val file = File(dir, "editor_" + System.currentTimeMillis() + ".png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val prefs = context.getSharedPreferences("labels_editor_recent", 0)
-        val array = org.json.JSONArray(prefs.getString("items", "[]"))
-        val next = org.json.JSONArray()
-        next.put(org.json.JSONObject().apply { put("path", file.absolutePath); put("designPath", designFile.absolutePath); put("width", width); put("height", height); put("time", System.currentTimeMillis()) })
-        for (i in 0 until minOf(array.length(), 19)) next.put(array.getJSONObject(i))
-        prefs.edit().putString("items", next.toString()).apply()
+        val editorPrefs = context.getSharedPreferences("labels_editor_recent", 0)
+        val editorArray = org.json.JSONArray(editorPrefs.getString("items", "[]"))
+        val editorEntries = mutableListOf<org.json.JSONObject>()
+        editorEntries.add(org.json.JSONObject().apply {
+            put("path", file.absolutePath); put("designPath", designFile.absolutePath)
+            put("width", width); put("height", height); put("time", System.currentTimeMillis())
+        })
+        for (i in 0 until editorArray.length()) editorEntries.add(editorArray.getJSONObject(i))
+        val autoPrefs = context.getSharedPreferences("labels_recent", 0)
+        val autoArray = org.json.JSONArray(autoPrefs.getString("recent_history", "[]"))
+        val combined = mutableListOf<Pair<Long, Pair<String, Int>>>()
+        for (i in 0 until autoArray.length()) {
+            combined.add(autoArray.getJSONObject(i).optLong("time", 0L) to ("automatic" to i))
+        }
+        for (i in editorEntries.indices) {
+            combined.add(editorEntries[i].optLong("time", 0L) to ("editor" to i))
+        }
+        val keep = combined.sortedByDescending { it.first }.take(20)
+        val keepAuto = keep.filter { it.second.first == "automatic" }.map { it.second.second }.toSet()
+        val keepEditor = keep.filter { it.second.first == "editor" }.map { it.second.second }.toSet()
+        val savedAuto = org.json.JSONArray()
+        for (i in 0 until autoArray.length()) if (i in keepAuto) savedAuto.put(autoArray.getJSONObject(i))
+        autoPrefs.edit().putString("recent_history", savedAuto.toString())
+            .putBoolean("has_recent", savedAuto.length() > 0).apply()
+        val savedEditor = org.json.JSONArray()
+        for (i in editorEntries.indices) {
+            val entry = editorEntries[i]
+            if (i in keepEditor) savedEditor.put(entry)
+            else if (i > 0) File(entry.optString("path")).delete()
+        }
+        editorPrefs.edit().putString("items", savedEditor.toString()).apply()
     } catch (_: Exception) { }
 }
 
