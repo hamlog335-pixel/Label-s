@@ -410,25 +410,34 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             iconContentColor = Color(0xFF1765A8),
             title = { Text("Add / Edit Text", fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
-                    value = textDraft,
-                    onValueChange = { textDraft = it },
+                // Keep the typing field in its own vertical area. Without an explicit
+                // Column container, the field and formatting controls can crowd/overlap
+                // in the dialog, making editor controls appear inside the text box.
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Sticker text") },
-                    placeholder = { Text("Enter your text") },
-                    singleLine = false
-                )
-                val ti = editingTextLayer
-                val tl = ti?.let { layers.getOrNull(it)?.takeIf { layer -> layer.text != null } }
-                if (tl != null && ti != null) {
-                    Text("Font size", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8))
-                    Slider(value = tl.fontSize, onValueChange = { layers[ti] = tl.copy(fontSize = it) }, valueRange = 10f..100f)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = tl.bold, onCheckedChange = { layers[ti] = tl.copy(bold = it) })
-                        Text("Bold")
-                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 0) }) { Text("Left") }
-                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 1) }) { Text("Center") }
-                        TextButton(onClick = { layers[ti] = tl.copy(textAlign = 2) }) { Text("Right") }
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = textDraft,
+                        onValueChange = { textDraft = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 160.dp),
+                        label = { Text("Sticker text") },
+                        placeholder = { Text("Enter your text") },
+                        singleLine = false,
+                        maxLines = 5
+                    )
+                    val ti = editingTextLayer
+                    val tl = ti?.let { layers.getOrNull(it)?.takeIf { layer -> layer.text != null } }
+                    if (tl != null && ti != null) {
+                        Text("Font size", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8))
+                        Slider(value = tl.fontSize, onValueChange = { layers[ti] = tl.copy(fontSize = it) }, valueRange = 10f..100f)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = tl.bold, onCheckedChange = { layers[ti] = tl.copy(bold = it) })
+                            Text("Bold")
+                            TextButton(onClick = { layers[ti] = tl.copy(textAlign = 0) }) { Text("Left") }
+                            TextButton(onClick = { layers[ti] = tl.copy(textAlign = 1) }) { Text("Center") }
+                            TextButton(onClick = { layers[ti] = tl.copy(textAlign = 2) }) { Text("Right") }
+                        }
                     }
                 }
             },
