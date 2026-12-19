@@ -473,7 +473,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = Color(0xFFE5E5E5)
+                color = Color(0xFFEAF5FF)
             ) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
@@ -481,10 +481,13 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TextButton(
+                        OutlinedButton(
                             onClick = { showImageEditor = false },
-                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))
-                        ) { Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                        ) { Text("Cancel", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         Spacer(Modifier.weight(1f))
                         Text("Image Editor", color = Color(0xFF1765A8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
@@ -525,7 +528,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         BoxWithConstraints(
                             Modifier.fillMaxWidth().heightIn(max = 430.dp).aspectRatio(
                                 (selected.bitmap.width.toFloat() / selected.bitmap.height.toFloat()).coerceIn(0.45f, 2.2f)
-                            ).background(Color(0xFF333333)),
+                            ).background(Color.White),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
@@ -543,7 +546,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                             val t = size.height * cropTop
                                             val r = size.width * cropRight
                                             val b = size.height * cropBottom
-                                            val hit = 42.dp.toPx()
+                                            val hit = 56.dp.toPx()
                                             val handles = listOf(
                                                 Triple(1, l, t), Triple(2, r, t),
                                                 Triple(3, l, b), Triple(4, r, b)
@@ -574,7 +577,9 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                                 }
                                                 else -> Unit
                                             }
-                                        }
+                                        },
+                                        onDragEnd = { dragMode = 0 },
+                                        onDragCancel = { dragMode = 0 }
                                     )
                                 }
                             ) {
@@ -582,19 +587,19 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                 val t = size.height * cropTop
                                 val r = size.width * cropRight
                                 val b = size.height * cropBottom
-                                val shade = Color(0x99000000)
+                                val shade = Color(0x990B2E4F)
                                 drawRect(shade, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, t))
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(0f, b), androidx.compose.ui.geometry.Size(size.width, size.height-b))
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(0f, t), androidx.compose.ui.geometry.Size(l, b-t))
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(r, t), androidx.compose.ui.geometry.Size(size.width-r, b-t))
-                                drawRoundRect(Color(0xFF42A5F5), androidx.compose.ui.geometry.Offset(l,t), androidx.compose.ui.geometry.Size(r-l,b-t), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+                                drawRoundRect(Color(0xFF1765A8), androidx.compose.ui.geometry.Offset(l,t), androidx.compose.ui.geometry.Size(r-l,b-t), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
                                 for (i in 1..2) {
                                     val x = l + (r-l)*i/3f
                                     val y = t + (b-t)*i/3f
                                     drawLine(Color(0x99FFFFFF), androidx.compose.ui.geometry.Offset(x,t), androidx.compose.ui.geometry.Offset(x,b), 1.dp.toPx())
                                     drawLine(Color(0x99FFFFFF), androidx.compose.ui.geometry.Offset(l,y), androidx.compose.ui.geometry.Offset(r,y), 1.dp.toPx())
                                 }
-                                val handle = 12.dp.toPx()
+                                val handle = 16.dp.toPx()
                                 listOf(
                                     androidx.compose.ui.geometry.Offset(l,t),
                                     androidx.compose.ui.geometry.Offset(r,t),
