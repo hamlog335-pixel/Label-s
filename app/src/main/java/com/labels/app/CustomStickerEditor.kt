@@ -184,7 +184,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
 
         // The sticker preview occupies a stable, independent area. Adding controls or images
         // never changes the preview's alignment or causes the sticker frame to jump.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFBFC0C4)), contentAlignment = Alignment.Center) {
             // Use the exact same rounded 203-DPI pixel dimensions as the print bitmap.
             // This keeps the on-screen sticker boundary and the exported print area identical.
             val printPixelWidth = stickerMillimetersToPixels(width)
@@ -199,11 +199,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 Modifier.size(frameWidth, frameHeight)
                     .clip(stickerCornerShape)
                     .background(Color.White)
-                    .border(
-                        width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) 2.dp else 1.dp,
-                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
-                        shape = stickerCornerShape
-                    )
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -219,6 +214,23 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier.fillMaxSize()
                 )
+                val hasOverflow = layers.any {
+                    isLayerOutsideSticker(it, canvasWidth, canvasHeight, localDensity.density, localDensity.fontScale)
+                }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val insetX = size.width * 0.045f
+                    val insetY = size.height * 0.07f
+                    drawRoundRect(
+                        color = if (hasOverflow) Color(0xFFE53935) else Color(0xFFB8B8B8),
+                        topLeft = androidx.compose.ui.geometry.Offset(insetX, insetY),
+                        size = androidx.compose.ui.geometry.Size(size.width - insetX * 2f, size.height - insetY * 2f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.5.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                        )
+                    )
+                }
                 if (selectedLayer in layers.indices) {
                     Box(
                         Modifier.fillMaxSize().pointerInput(selectedLayer, layers.size) {
