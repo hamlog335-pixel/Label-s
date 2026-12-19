@@ -61,7 +61,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.delay
 
-private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1)
+private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1, val fontKey: String = "noto_naskh")
 
 @Composable
 fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePath: String? = null, onBack: () -> Unit) {
@@ -73,6 +73,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     var showResize by remember { mutableStateOf(false) }
     var showTextEditor by remember { mutableStateOf(false) }
     var textDraft by remember { mutableStateOf("") }
+    var fontDraft by remember { mutableStateOf("jameel") }
     var editingTextLayer by remember { mutableStateOf<Int?>(null) }
     var preview by remember { mutableStateOf(false) }
     var quantity by remember { mutableStateOf("1") }
@@ -213,7 +214,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                 val editorCanvasBitmap = remember(layers.toList(), width, height) {
-                    renderEditorBitmap(layers.toList(), width, height)
+                    renderEditorBitmap(context, layers.toList(), width, height)
                 }
                 DisposableEffect(editorCanvasBitmap) {
                     onDispose { if (!editorCanvasBitmap.isRecycled) editorCanvasBitmap.recycle() }
@@ -225,7 +226,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     modifier = Modifier.fillMaxSize()
                 )
                 val hasOverflow = layers.any {
-                    isLayerOutsideSticker(it, canvasWidth, canvasHeight, localDensity.density, localDensity.fontScale)
+                    isLayerOutsideSticker(context, it, canvasWidth, canvasHeight, localDensity.density, localDensity.fontScale)
                 }
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val insetX = size.width * 0.045f
@@ -247,8 +248,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             var recordedGesture = false
                             detectTransformGestures { _, pan, zoomChange, rotationChange ->
                                 if (!recordedGesture) { rememberUndo(); recordedGesture = true }
-                                val current = layers.getOrNull(selectedLayer) ?: return@detectTransformGestures
-                                val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
+                                val current = layers.getOrNull(selectedLayer) ?: return@detectTransformGestures                                val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
                                 val nextY = (current.y + (pan.y / canvasHeight) * 0.5f).coerceIn(-0.5f, 0.5f)
                                 layers[selectedLayer] = current.copy(
                                     x = nextX,
@@ -296,6 +296,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             OutlinedButton(
                 onClick = {
                     textDraft = ""
+                    fontDraft = "jameel"
                     editingTextLayer = null
                     showTextEditor = true
                 },
@@ -350,7 +351,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             ) { Icon(Icons.Default.Edit, null, modifier = Modifier.size(14.dp)); Text("Edit", fontSize = 11.sp) }
                         } else {
                             OutlinedButton(
-                                onClick = { textDraft = selected.text ?: ""; editingTextLayer = selectedLayer; showTextEditor = true },
+                                onClick = { textDraft = selected.text ?: ""; fontDraft = selected.fontKey; editingTextLayer = selectedLayer; showTextEditor = true },
                                 modifier = Modifier.weight(1f).height(34.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) { Text("Edit Text", fontSize = 11.sp) }
@@ -403,7 +404,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             onClick = {
                 if (layers.isEmpty()) status = "Please add an image or text first."
                 else try {
-                    previewBitmap = renderEditorBitmap(layers.toList(), width, height)
+                    previewBitmap = renderEditorBitmap(context, layers.toList(), width, height)
                     quantity = "1"
                     preview = true
                     status = null
@@ -441,21 +442,23 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         singleLine = false,
                         maxLines = 5
                     )
-                    Text("Quick Text / تیار الفاظ", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
-                    val urduPhrases = listOf("تازہ", "اعلیٰ معیار", "بہترین کوالٹی")
-                    val englishPhrases = listOf("Fresh", "Premium Quality", "Best Quality")
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(urduPhrases, englishPhrases).forEach { phrases ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                phrases.forEach { phrase ->
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = { textDraft = if (textDraft.isBlank()) phrase else "$textDraft\n$phrase" },
-                                        label = { Text(phrase, fontSize = 10.sp) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
+                    Text("Urdu Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
+                    val urduFonts = listOf(
+                        "jameel" to "جمیل نوری نستعلیق",
+                        "noto_nastaliq" to "نوٹو نستعلیق اردو",
+                        "noto_naskh" to "نوٹو نسخ"
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        urduFonts.forEach { (key, name) ->
+                            FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
+                                label = { Text(name, fontSize = 12.sp) }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    Text("English Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("roboto" to "Roboto", "sans_serif" to "Sans Serif", "serif" to "Serif").forEach { (key, name) ->
+                            FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
+                                label = { Text(name, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
                         }
                     }
                     val ti = editingTextLayer
@@ -480,11 +483,11 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             rememberUndo()
                             val editIndex = editingTextLayer
                             if (editIndex != null && editIndex in layers.indices && layers[editIndex].text != null) {
-                                layers[editIndex] = layers[editIndex].copy(text = textDraft)
+                                layers[editIndex] = layers[editIndex].copy(text = textDraft, fontKey = fontDraft)
                                 selectedLayer = editIndex
                             } else {
                                 val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-                                layers.add(EditorLayer(bitmap = blank, text = textDraft))
+                                layers.add(EditorLayer(bitmap = blank, text = textDraft, fontKey = fontDraft))
                                 selectedLayer = layers.lastIndex
                             }
                         }
@@ -497,8 +500,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             dismissButton = {
                 OutlinedButton(
                     onClick = { showTextEditor = false },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                    shape = RoundedCornerShape(10.dp),                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
                 ) { Text("Cancel") }
             }
@@ -747,8 +749,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8), contentColor = Color.White)
                 ) { Text("Apply") }
             },
-            dismissButton = {
-                OutlinedButton(
+            dismissButton = {                OutlinedButton(
                     onClick = { showResize = false },
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
@@ -857,14 +858,28 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
 }
 
 
-private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvasHeight: Float, density: Float, fontScale: Float): Boolean {
+private fun editorTypeface(context: android.content.Context, fontKey: String, bold: Boolean): android.graphics.Typeface {
+    val style = if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+    val base = when (fontKey) {
+        "jameel", "noto_nastaliq" -> try { android.graphics.Typeface.createFromAsset(context.assets, "fonts/noto_nastaliq_urdu.ttf") }
+            catch (_: Exception) { android.graphics.Typeface.create("serif", style) }
+        "noto_naskh" -> try { android.graphics.Typeface.createFromAsset(context.assets, "fonts/noto_naskh_arabic.ttf") }
+            catch (_: Exception) { android.graphics.Typeface.create("serif", style) }
+        "roboto", "sans_serif" -> android.graphics.Typeface.create("sans-serif", style)
+        "serif" -> android.graphics.Typeface.create("serif", style)
+        else -> android.graphics.Typeface.DEFAULT
+    }
+    return android.graphics.Typeface.create(base, style)
+}
+
+private fun isLayerOutsideSticker(context: android.content.Context, layer: EditorLayer, canvasWidth: Float, canvasHeight: Float, density: Float, fontScale: Float): Boolean {
     val cx = canvasWidth / 2f + layer.x * canvasWidth
     val cy = canvasHeight / 2f + layer.y * canvasHeight
     val bounds = if (layer.text != null) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             // Match renderEditorBitmap(): fontSize is already in 203-DPI bitmap pixels.
             textSize = layer.fontSize * layer.zoom
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            typeface = editorTypeface(context, layer.fontKey, layer.bold)
         }
         val lines = layer.text.split("\n")
         val textWidth = (lines.maxOfOrNull { paint.measureText(it) } ?: 0f).coerceAtLeast(1f)
@@ -891,7 +906,7 @@ private fun isLayerOutsideSticker(layer: EditorLayer, canvasWidth: Float, canvas
 private fun stickerMillimetersToPixels(sizeMm: Int): Int =
     (sizeMm / 25.4f * 203f).toInt().coerceAtLeast(1)
 
-private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm: Int): Bitmap {
+private fun renderEditorBitmap(context: android.content.Context, layers: List<EditorLayer>, widthMm: Int, heightMm: Int): Bitmap {
     val w = stickerMillimetersToPixels(widthMm)
     val h = stickerMillimetersToPixels(heightMm)
     val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -905,7 +920,7 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
                 color = AndroidColor.BLACK
                 textAlign = when (layer.textAlign) { 0 -> Paint.Align.LEFT; 2 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
                 textSize = layer.fontSize * layer.zoom
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                typeface = editorTypeface(context, layer.fontKey, layer.bold)
             }
             val x = w / 2f + layer.x * w
             val centerY = h / 2f + layer.y * h
@@ -953,7 +968,7 @@ private fun saveEditorDesign(context: android.content.Context, layers: List<Edit
     layers.forEachIndexed { index, layer ->
         val item = org.json.JSONObject().put("text", layer.text).put("x", layer.x).put("y", layer.y)
             .put("zoom", layer.zoom).put("crop", layer.crop).put("rotation", layer.rotation)
-            .put("fontSize", layer.fontSize).put("bold", layer.bold).put("textAlign", layer.textAlign)
+            .put("fontSize", layer.fontSize).put("bold", layer.bold).put("textAlign", layer.textAlign).put("fontKey", layer.fontKey)
         if (layer.text == null) {
             val imageFile = File(dir, "${id}_${index}.png")
             FileOutputStream(imageFile).use { layer.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -976,7 +991,7 @@ private fun loadEditorDesign(context: android.content.Context, file: File): Pair
             ?: throw IllegalStateException("Image file missing.") else Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         loaded.add(EditorLayer(bitmap, text, item.optDouble("x", 0.0).toFloat(), item.optDouble("y", 0.0).toFloat(),
             item.optDouble("zoom", 1.0).toFloat(), item.optBoolean("crop", false), item.optDouble("rotation", 0.0).toFloat(),
-            item.optDouble("fontSize", 32.0).toFloat(), item.optBoolean("bold", true), item.optInt("textAlign", 1)))
+            item.optDouble("fontSize", 32.0).toFloat(), item.optBoolean("bold", true), item.optInt("textAlign", 1), item.optString("fontKey", "noto_naskh")))
     }
     return loaded to (json.getInt("width") to json.getInt("height"))
 }
