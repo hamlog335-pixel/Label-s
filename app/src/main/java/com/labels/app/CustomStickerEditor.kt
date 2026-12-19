@@ -477,35 +477,46 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             ) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF26334F)).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.fillMaxWidth().height(60.dp).background(Color(0xFFEAF5FF)).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TextButton(onClick = { showImageEditor = false }) {
-                            Text("Cancel", color = Color.White, fontSize = 15.sp)
-                        }
+                        TextButton(
+                            onClick = { showImageEditor = false },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))
+                        ) { Text("Cancel", fontSize = 14.sp, fontWeight = FontWeight.Medium) }
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = {
-                            imageRotation = (imageRotation + 90f) % 360f
-                            cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f
-                        }) {
-                            Text("ROTATION", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = {
-                            rememberUndo()
-                            val source = selected.bitmap
-                            val matrix = android.graphics.Matrix().apply { postRotate(imageRotation) }
-                            val rotated = if (imageRotation % 360f == 0f) source else Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-                            val left = (rotated.width * cropLeft).toInt().coerceIn(0, rotated.width - 1)
-                            val top = (rotated.height * cropTop).toInt().coerceIn(0, rotated.height - 1)
-                            val right = (rotated.width * cropRight).toInt().coerceIn(left + 1, rotated.width)
-                            val bottom = (rotated.height * cropBottom).toInt().coerceIn(top + 1, rotated.height)
-                            val cropped = if (left == 0 && top == 0 && right == rotated.width && bottom == rotated.height) rotated
-                                else Bitmap.createBitmap(rotated, left, top, right - left, bottom - top)
-                            layers[selectedLayer] = selected.copy(bitmap = cropped, rotation = 0f)
-                            showImageEditor = false
-                        }) {
-                            Text("APPLY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Text("Image Editor", color = Color(0xFF1765A8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = {
+                                imageRotation = (imageRotation + 90f) % 360f
+                                cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                        ) { Text("Rotation", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                        Button(
+                            onClick = {
+                                rememberUndo()
+                                val source = selected.bitmap
+                                val matrix = android.graphics.Matrix().apply { postRotate(imageRotation) }
+                                val rotated = if (imageRotation % 360f == 0f) source else Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+                                val left = (rotated.width * cropLeft).toInt().coerceIn(0, rotated.width - 1)
+                                val top = (rotated.height * cropTop).toInt().coerceIn(0, rotated.height - 1)
+                                val right = (rotated.width * cropRight).toInt().coerceIn(left + 1, rotated.width)
+                                val bottom = (rotated.height * cropBottom).toInt().coerceIn(top + 1, rotated.height)
+                                val cropped = if (left == 0 && top == 0 && right == rotated.width && bottom == rotated.height) rotated
+                                    else Bitmap.createBitmap(rotated, left, top, right - left, bottom - top)
+                                layers[selectedLayer] = selected.copy(bitmap = cropped, rotation = 0f)
+                                showImageEditor = false
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8), contentColor = Color.White)
+                        ) { Text("Apply", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
                     Box(
                         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
@@ -524,7 +535,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                 modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = imageRotation }
                             )
                             androidx.compose.foundation.Canvas(
-                                Modifier.fillMaxSize().pointerInput(cropLeft, cropTop, cropRight, cropBottom) {
+                                Modifier.fillMaxSize().pointerInput(selectedLayer, selected.bitmap.width, selected.bitmap.height) {
                                     var dragMode = 0
                                     detectDragGestures(
                                         onDragStart = { p ->
@@ -532,14 +543,18 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                             val t = size.height * cropTop
                                             val r = size.width * cropRight
                                             val b = size.height * cropBottom
-                                            val hit = 34.dp.toPx()
+                                            val hit = 42.dp.toPx()
+                                            val handles = listOf(
+                                                Triple(1, l, t), Triple(2, r, t),
+                                                Triple(3, l, b), Triple(4, r, b)
+                                            )
+                                            val nearest = handles.minByOrNull { (_, x, y) ->
+                                                kotlin.math.hypot(p.x - x, p.y - y)
+                                            }
                                             dragMode = when {
-                                                kotlin.math.hypot(p.x-l, p.y-t) < hit -> 1
-                                                kotlin.math.hypot(p.x-r, p.y-t) < hit -> 2
-                                                kotlin.math.hypot(p.x-l, p.y-b) < hit -> 3
-                                                kotlin.math.hypot(p.x-r, p.y-b) < hit -> 4
+                                                nearest != null && kotlin.math.hypot(p.x - nearest.second, p.y - nearest.third) <= hit -> nearest.first
                                                 p.x in l..r && p.y in t..b -> 5
-                                                else -> 4
+                                                else -> 0
                                             }
                                         },
                                         onDrag = { change, drag ->
@@ -557,6 +572,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                                     val nt = (cropTop + dy).coerceIn(0f, 1f - h)
                                                     cropLeft = nl; cropRight = nl + w; cropTop = nt; cropBottom = nt + h
                                                 }
+                                                else -> Unit
                                             }
                                         }
                                     )
@@ -571,7 +587,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(0f, b), androidx.compose.ui.geometry.Size(size.width, size.height-b))
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(0f, t), androidx.compose.ui.geometry.Size(l, b-t))
                                 drawRect(shade, androidx.compose.ui.geometry.Offset(r, t), androidx.compose.ui.geometry.Size(size.width-r, b-t))
-                                drawRect(Color(0xFFFF9800), androidx.compose.ui.geometry.Offset(l,t), androidx.compose.ui.geometry.Size(r-l,b-t), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                                drawRoundRect(Color(0xFF42A5F5), androidx.compose.ui.geometry.Offset(l,t), androidx.compose.ui.geometry.Size(r-l,b-t), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
                                 for (i in 1..2) {
                                     val x = l + (r-l)*i/3f
                                     val y = t + (b-t)*i/3f
@@ -585,17 +601,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                     androidx.compose.ui.geometry.Offset(l,b),
                                     androidx.compose.ui.geometry.Offset(r,b)
                                 ).forEach { p ->
-                                    drawCircle(Color(0xFFFF9800), handle/2f, p)
+                                    drawCircle(Color(0xFF1765A8), handle/2f, p)
                                     drawCircle(Color.White, handle/2f, p, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                                 }
                             }
                         }
                     }
-                    Text(
-                        "تصویر کے نارنجی کونوں کو کھینچ کر کراپ کا سائز بدلیں، درمیان سے کھینچ کر جگہ بدلیں۔",
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = Color.DarkGray, fontSize = 12.sp, textAlign = TextAlign.Center
-                    )
                 }
             }
         }
