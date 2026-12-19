@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -424,12 +426,29 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     OutlinedTextField(
                         value = textDraft,
                         onValueChange = { textDraft = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 160.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 140.dp),
                         label = { Text("Sticker text") },
                         placeholder = { Text("Enter your text") },
                         singleLine = false,
                         maxLines = 5
                     )
+                    Text("Quick Text / تیار الفاظ", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
+                    val urduPhrases = listOf("تازہ", "اعلیٰ معیار", "بہترین کوالٹی")
+                    val englishPhrases = listOf("Fresh", "Premium Quality", "Best Quality")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(urduPhrases, englishPhrases).forEach { phrases ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                phrases.forEach { phrase ->
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { textDraft = if (textDraft.isBlank()) phrase else "$textDraft\n$phrase" },
+                                        label = { Text(phrase, fontSize = 10.sp) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     val ti = editingTextLayer
                     val tl = ti?.let { layers.getOrNull(it)?.takeIf { layer -> layer.text != null } }
                     if (tl != null && ti != null) {
@@ -446,23 +465,34 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (textDraft.isNotBlank()) {
-                        rememberUndo()
-                        val editIndex = editingTextLayer
-                        if (editIndex != null && editIndex in layers.indices && layers[editIndex].text != null) {
-                            layers[editIndex] = layers[editIndex].copy(text = textDraft)
-                            selectedLayer = editIndex
-                        } else {
-                            val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-                            layers.add(EditorLayer(bitmap = blank, text = textDraft))
-                            selectedLayer = layers.lastIndex
+                Button(
+                    onClick = {
+                        if (textDraft.isNotBlank()) {
+                            rememberUndo()
+                            val editIndex = editingTextLayer
+                            if (editIndex != null && editIndex in layers.indices && layers[editIndex].text != null) {
+                                layers[editIndex] = layers[editIndex].copy(text = textDraft)
+                                selectedLayer = editIndex
+                            } else {
+                                val blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                                layers.add(EditorLayer(bitmap = blank, text = textDraft))
+                                selectedLayer = layers.lastIndex
+                            }
                         }
-                    }
-                    showTextEditor = false
-                }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Apply") }
+                        showTextEditor = false
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8), contentColor = Color.White)
+                ) { Text("Apply") }
             },
-            dismissButton = { TextButton(onClick = { showTextEditor = false }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Cancel") } }
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showTextEditor = false },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                ) { Text("Cancel") }
+            }
         )
     }
 
@@ -617,76 +647,190 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
         }
     }
     if (showOpenDesign) {
-        AlertDialog(onDismissRequest = { showOpenDesign = false },
-            title = { Text("Open saved design", color = Color(0xFF1765A8), fontWeight = FontWeight.Bold) },
+        AlertDialog(
+            onDismissRequest = { showOpenDesign = false },
+            title = { Text("Saved Designs", color = Color(0xFF1765A8), fontWeight = FontWeight.Bold) },
             containerColor = Color(0xFFEAF5FF),
             titleContentColor = Color(0xFF1765A8),
             textContentColor = Color(0xFF243B53),
             iconContentColor = Color(0xFF1765A8),
-            text = { Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                if (savedDesigns.isEmpty()) Text("No saved designs yet.")
-                savedDesigns.forEach { file ->
-                    TextButton(onClick = {
-                        try {
-                            val loaded = loadEditorDesign(context, file)
-                            layers.clear(); layers.addAll(loaded.first)
-                            widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
-                            selectedLayer = 0; showOpenDesign = false; status = "Design opened."
-                        } catch (e: Exception) { status = e.message ?: "Could not open design." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(file.nameWithoutExtension) }
+            text = {
+                Column(Modifier.heightIn(max = 390.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (savedDesigns.isEmpty()) Text("No saved designs yet.")
+                    savedDesigns.forEachIndexed { index, file ->
+                        val designData = remember(file) { runCatching { loadEditorDesign(context, file) }.getOrNull() }
+                        val thumbnail = remember(designData) {
+                            designData?.let { runCatching { renderEditorBitmap(it.first, it.second.first, it.second.second) }.getOrNull() }
+                        }
+                        DisposableEffect(thumbnail) {
+                            onDispose { thumbnail?.let { if (!it.isRecycled) it.recycle() } }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    val loaded = designData ?: loadEditorDesign(context, file)
+                                    layers.clear(); layers.addAll(loaded.first)
+                                    widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
+                                    selectedLayer = 0; showOpenDesign = false; status = "Design opened."
+                                } catch (e: Exception) { status = e.message ?: "Could not open design." }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 82.dp),
+                            contentPadding = PaddingValues(8.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (thumbnail != null) {
+                                    Image(thumbnail.asImageBitmap(), null, Modifier.size(64.dp), contentScale = ContentScale.Fit)
+                                } else {
+                                    Box(Modifier.size(64.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Collections, null, tint = Color(0xFF1765A8))
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Design " + (index + 1), fontWeight = FontWeight.Bold, color = Color(0xFF1765A8))
+                                    Text(
+                                        designData?.let { it.second.first.toString() + " × " + it.second.second + " mm • " + it.first.size + " items" } ?: file.nameWithoutExtension,
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF526174)
+                                    )
+                                    Text("Tap to open", fontSize = 10.sp, color = Color.Gray)
+                                }
+                            }
+                        }
+                    }
                 }
-            } },
-            confirmButton = { TextButton(onClick = { showOpenDesign = false }, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF1765A8))) { Text("Close") } }
+            },
+            confirmButton = {
+                OutlinedButton(
+                    onClick = { showOpenDesign = false },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                ) { Text("Close") }
+            }
         )
     }
 
     if (showResize) {
-        AlertDialog(onDismissRequest = { showResize = false }, title = { Text("Sticker size (mm)") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(widthText, { widthText = it.filter(Char::isDigit).take(3) }, label = { Text("Width (mm)") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(heightText, { heightText = it.filter(Char::isDigit).take(3) }, label = { Text("Height (mm)") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-            } },
-            confirmButton = { TextButton(onClick = {
-                val w = widthText.toIntOrNull(); val h = heightText.toIntOrNull()
-                if (w != null && h != null && w in 1..54 && h in 1..200) { widthText = w.toString(); heightText = h.toString(); showResize = false; status = null } else status = "Width must be 1–54 mm and height 1–200 mm."
-            }) { Text("Apply") } },
-            dismissButton = { TextButton(onClick = { showResize = false }) { Text("Cancel") } }
+        AlertDialog(
+            onDismissRequest = { showResize = false },
+            title = { Text("Sticker Size (mm)", color = Color(0xFF1765A8), fontWeight = FontWeight.Bold) },
+            containerColor = Color(0xFFEAF5FF),
+            titleContentColor = Color(0xFF1765A8),
+            textContentColor = Color(0xFF243B53),
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(widthText, { widthText = it.filter(Char::isDigit).take(3) }, label = { Text("Width (mm)") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    OutlinedTextField(heightText, { heightText = it.filter(Char::isDigit).take(3) }, label = { Text("Height (mm)") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val w = widthText.toIntOrNull(); val h = heightText.toIntOrNull()
+                        if (w != null && h != null && w in 1..54 && h in 1..200) {
+                            widthText = w.toString(); heightText = h.toString(); showResize = false; status = null
+                        } else status = "Width must be 1–54 mm and height 1–200 mm."
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8), contentColor = Color.White)
+                ) { Text("Apply") }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showResize = false },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
+                ) { Text("Cancel") }
+            }
         )
     }
 
     if (preview && previewBitmap != null) {
         Dialog(onDismissRequest = { if (!printing) { preview = false; previewBitmap?.recycle(); previewBitmap = null } }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxWidth().padding(horizontal = 18.dp), shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 12.dp) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Print Preview", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1765E8))
-                    Text(width.toString() + " × " + height + " mm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray)
-                    Box(Modifier.fillMaxWidth().heightIn(max = 270.dp), contentAlignment = Alignment.Center) {
-                        Image(previewBitmap!!.asImageBitmap(), null, modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = Color.White,
+                shadowElevation = 12.dp
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Print Label", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17233D))
+                            Text("Review your label before printing", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        Button(
+                            enabled = !printing,
+                            onClick = { preview = false; previewBitmap?.recycle(); previewBitmap = null },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                        ) { Text("Close") }
                     }
-                    Text("Number of copies", fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(quantity, { quantity = it.filter(Char::isDigit).take(3) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
-                    Button(onClick = {
-                        val copies = quantity.toIntOrNull()?.coerceIn(1, 999) ?: 1
-                        printing = true
-                        val image = previewBitmap!!
-                        Thread {
-                            try {
-                                val result = LabelsPrinterManager.printCustomBitmap(context, image, width, height, copies)
-                                context.mainExecutor.execute {
-                                    val designFile = saveEditorDesign(context, layers.toList(), width, height)
-                                    saveEditorRecent(context, image, width, height, designFile)
-                                    printing = false; status = result; preview = false
-                                    previewBitmap?.recycle(); previewBitmap = null
-                                }
-                            } catch (e: Exception) {
-                                context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed." }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF3F6FB))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("PRINT PREVIEW", fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+                            Box(Modifier.fillMaxWidth().heightIn(max = 250.dp), contentAlignment = Alignment.Center) {
+                                Image(previewBitmap!!.asImageBitmap(), null, modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp), contentScale = ContentScale.Fit)
                             }
-                        }.start()
-                    }, enabled = !printing, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                        Text(if (printing) "Sending to printer..." else "Print")
+                            Text(width.toString() + " × " + height + " mm", color = Color.Gray, fontSize = 12.sp)
+                        }
                     }
-                    OutlinedButton(onClick = { if (!printing) { preview = false; previewBitmap?.recycle(); previewBitmap = null } }, enabled = !printing, modifier = Modifier.fillMaxWidth()) { Text("Back to Editor") }
+                    Text("Number of copies", fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        OutlinedButton(
+                            onClick = { quantity = ((quantity.toIntOrNull() ?: 0) - 1).coerceAtLeast(1).toString() },
+                            enabled = !printing && (quantity.toIntOrNull() ?: 0) > 1,
+                            modifier = Modifier.height(54.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Icon(Icons.Default.Remove, contentDescription = "Decrease copies") }
+                        OutlinedTextField(
+                            value = quantity,
+                            onValueChange = { quantity = it.filter(Char::isDigit).take(3) },
+                            modifier = Modifier.width(116.dp).height(64.dp).padding(horizontal = 6.dp),
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color(0xFF1765A8)),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
+                            enabled = !printing
+                        )
+                        OutlinedButton(
+                            onClick = { quantity = ((quantity.toIntOrNull() ?: 0) + 1).coerceAtMost(999).toString() },
+                            enabled = !printing && (quantity.toIntOrNull() ?: 0) < 999,
+                            modifier = Modifier.height(54.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Icon(Icons.Default.Add, contentDescription = "Increase copies") }
+                    }
+                    Button(
+                        onClick = {
+                            val copies = quantity.toIntOrNull()?.coerceIn(1, 999) ?: 1
+                            printing = true
+                            val image = previewBitmap!!
+                            Thread {
+                                try {
+                                    val result = LabelsPrinterManager.printCustomBitmap(context, image, width, height, copies)
+                                    context.mainExecutor.execute {
+                                        val designFile = saveEditorDesign(context, layers.toList(), width, height)
+                                        saveEditorRecent(context, image, width, height, designFile)
+                                        printing = false; status = result; preview = false
+                                        previewBitmap?.recycle(); previewBitmap = null
+                                    }
+                                } catch (e: Exception) {
+                                    context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed." }
+                                }
+                            }.start()
+                        },
+                        enabled = !printing,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(15.dp)
+                    ) { Text(if (printing) "Sending to printer..." else "Print", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                    Text("Make sure your label printer is connected.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp, color = Color.Gray)
                 }
             }
         }
