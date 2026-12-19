@@ -481,7 +481,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     )
                     Text("Urdu Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
                     val urduFonts = listOf(
-                        "jameel" to "جمیل نوری نستعلیق",
                         "noto_nastaliq" to "نوٹو نستعلیق اردو",
                         "noto_naskh" to "نوٹو نسخ"
                     )
@@ -502,12 +501,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                         }
                                     )
                                 },
-                                modifier = Modifier.weight(1f))
+                                modifier = Modifier.weight(1f).heightIn(min = 42.dp))
                         }
                     }
                     Text("English Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("roboto" to "Roboto", "sans_serif" to "Sans Serif", "serif" to "Serif").forEach { (key, name) ->
+                        listOf("roboto" to "Roboto", "serif" to "Serif").forEach { (key, name) ->
                             FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
                                 label = {
                                     AndroidView(
@@ -522,7 +521,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                             it.typeface = editorTypeface(context, key, false)
                                         }
                                     )
-                                }, modifier = Modifier.weight(1f))
+                                }, modifier = Modifier.weight(1f).heightIn(min = 42.dp))
                         }
                     }
                     val ti = editingTextLayer
@@ -954,12 +953,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             val copies = quantity.toIntOrNull()?.coerceIn(1, 999) ?: 1
                             printing = true
                             val image = previewBitmap!!
+                            val designFile = saveEditorDesign(context, layers.toList(), width, height)
+                            saveEditorRecent(context, image, width, height, designFile)
                             Thread {
                                 try {
                                     val result = LabelsPrinterManager.printCustomBitmap(context, image, width, height, copies)
                                     context.mainExecutor.execute {
-                                        val designFile = saveEditorDesign(context, layers.toList(), width, height)
-                                        saveEditorRecent(context, image, width, height, designFile)
                                         printing = false; status = "Print Successfully"
                                     }
                                 } catch (e: Exception) {
