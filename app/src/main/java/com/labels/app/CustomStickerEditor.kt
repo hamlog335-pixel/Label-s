@@ -455,40 +455,138 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     }
 
     if (showImageEditor && selected != null && selected.text == null) {
-        AlertDialog(onDismissRequest = { showImageEditor = false }, title = { Text("Image Editor") },
-            text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFFF2F4F7)), contentAlignment = Alignment.Center) {
-                    Image(selected.bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-                        val left = size.width * cropLeft
-                        val top = size.height * cropTop
-                        val right = size.width * cropRight
-                        val bottom = size.height * cropBottom
-                        drawRect(Color(0x553B82F6), androidx.compose.ui.geometry.Offset.Zero, size)
-                        drawRect(Color.Transparent, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(right-left, bottom-top), style = androidx.compose.ui.graphics.drawscope.Fill)
-                        drawRect(Color(0xFF1683E8), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(right-left, bottom-top), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        Dialog(
+            onDismissRequest = { showImageEditor = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color(0xFFE5E5E5)
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF26334F)).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showImageEditor = false }) {
+                            Text("Cancel", color = Color.White, fontSize = 15.sp)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
+                            imageRotation = (imageRotation + 90f) % 360f
+                            cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f
+                        }) {
+                            Text("ROTATION", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = {
+                            rememberUndo()
+                            val source = selected.bitmap
+                            val matrix = android.graphics.Matrix().apply { postRotate(imageRotation) }
+                            val rotated = if (imageRotation % 360f == 0f) source else Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+                            val left = (rotated.width * cropLeft).toInt().coerceIn(0, rotated.width - 1)
+                            val top = (rotated.height * cropTop).toInt().coerceIn(0, rotated.height - 1)
+                            val right = (rotated.width * cropRight).toInt().coerceIn(left + 1, rotated.width)
+                            val bottom = (rotated.height * cropBottom).toInt().coerceIn(top + 1, rotated.height)
+                            val cropped = if (left == 0 && top == 0 && right == rotated.width && bottom == rotated.height) rotated
+                                else Bitmap.createBitmap(rotated, left, top, right - left, bottom - top)
+                            layers[selectedLayer] = selected.copy(bitmap = cropped, rotation = 0f)
+                            showImageEditor = false
+                        }) {
+                            Text("APPLY", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().heightIn(max = 430.dp).aspectRatio(
+                                (selected.bitmap.width.toFloat() / selected.bitmap.height.toFloat()).coerceIn(0.45f, 2.2f)
+                            ).background(Color(0xFF333333)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = selected.bitmap.asImageBitmap(),
+                                contentDescription = "Image crop preview",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = imageRotation }
+                            )
+                            androidx.compose.foundation.Canvas(
+                                Modifier.fillMaxSize().pointerInput(cropLeft, cropTop, cropRight, cropBottom) {
+                                    var dragMode = 0
+                                    detectDragGestures(
+                                        onDragStart = { p ->
+                                            val l = size.width * cropLeft
+                                            val t = size.height * cropTop
+                                            val r = size.width * cropRight
+                                            val b = size.height * cropBottom
+                                            val hit = 34.dp.toPx()
+                                            dragMode = when {
+                                                kotlin.math.hypot(p.x-l, p.y-t) < hit -> 1
+                                                kotlin.math.hypot(p.x-r, p.y-t) < hit -> 2
+                                                kotlin.math.hypot(p.x-l, p.y-b) < hit -> 3
+                                                kotlin.math.hypot(p.x-r, p.y-b) < hit -> 4
+                                                p.x in l..r && p.y in t..b -> 5
+                                                else -> 4
+                                            }
+                                        },
+                                        onDrag = { change, drag ->
+                                            change.consume()
+                                            val dx = drag.x / size.width.coerceAtLeast(1f)
+                                            val dy = drag.y / size.height.coerceAtLeast(1f)
+                                            when (dragMode) {
+                                                1 -> { cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - 0.05f); cropTop = (cropTop + dy).coerceIn(0f, cropBottom - 0.05f) }
+                                                2 -> { cropRight = (cropRight + dx).coerceIn(cropLeft + 0.05f, 1f); cropTop = (cropTop + dy).coerceIn(0f, cropBottom - 0.05f) }
+                                                3 -> { cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - 0.05f); cropBottom = (cropBottom + dy).coerceIn(cropTop + 0.05f, 1f) }
+                                                4 -> { cropRight = (cropRight + dx).coerceIn(cropLeft + 0.05f, 1f); cropBottom = (cropBottom + dy).coerceIn(cropTop + 0.05f, 1f) }
+                                                5 -> {
+                                                    val w = cropRight - cropLeft; val h = cropBottom - cropTop
+                                                    val nl = (cropLeft + dx).coerceIn(0f, 1f - w)
+                                                    val nt = (cropTop + dy).coerceIn(0f, 1f - h)
+                                                    cropLeft = nl; cropRight = nl + w; cropTop = nt; cropBottom = nt + h
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            ) {
+                                val l = size.width * cropLeft
+                                val t = size.height * cropTop
+                                val r = size.width * cropRight
+                                val b = size.height * cropBottom
+                                val shade = Color(0x99000000)
+                                drawRect(shade, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, t))
+                                drawRect(shade, androidx.compose.ui.geometry.Offset(0f, b), androidx.compose.ui.geometry.Size(size.width, size.height-b))
+                                drawRect(shade, androidx.compose.ui.geometry.Offset(0f, t), androidx.compose.ui.geometry.Size(l, b-t))
+                                drawRect(shade, androidx.compose.ui.geometry.Offset(r, t), androidx.compose.ui.geometry.Size(size.width-r, b-t))
+                                drawRect(Color(0xFFFF9800), androidx.compose.ui.geometry.Offset(l,t), androidx.compose.ui.geometry.Size(r-l,b-t), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                                for (i in 1..2) {
+                                    val x = l + (r-l)*i/3f
+                                    val y = t + (b-t)*i/3f
+                                    drawLine(Color(0x99FFFFFF), androidx.compose.ui.geometry.Offset(x,t), androidx.compose.ui.geometry.Offset(x,b), 1.dp.toPx())
+                                    drawLine(Color(0x99FFFFFF), androidx.compose.ui.geometry.Offset(l,y), androidx.compose.ui.geometry.Offset(r,y), 1.dp.toPx())
+                                }
+                                val handle = 12.dp.toPx()
+                                listOf(
+                                    androidx.compose.ui.geometry.Offset(l,t),
+                                    androidx.compose.ui.geometry.Offset(r,t),
+                                    androidx.compose.ui.geometry.Offset(l,b),
+                                    androidx.compose.ui.geometry.Offset(r,b)
+                                ).forEach { p ->
+                                    drawCircle(Color(0xFFFF9800), handle/2f, p)
+                                    drawCircle(Color.White, handle/2f, p, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "تصویر کے نارنجی کونوں کو کھینچ کر کراپ کا سائز بدلیں، درمیان سے کھینچ کر جگہ بدلیں۔",
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = Color.DarkGray, fontSize = 12.sp, textAlign = TextAlign.Center
+                    )
                 }
-                Text("Drag the crop sliders below to select the area to keep.", color = Color.Gray, fontSize = 12.sp)
-                Text("Crop left"); Slider(cropLeft, { cropLeft = it.coerceAtMost(cropRight - 0.05f) }, valueRange = 0f..0.95f)
-                Text("Crop top"); Slider(cropTop, { cropTop = it.coerceAtMost(cropBottom - 0.05f) }, valueRange = 0f..0.95f)
-                Text("Crop right"); Slider(cropRight, { cropRight = it.coerceAtLeast(cropLeft + 0.05f) }, valueRange = 0.05f..1f)
-                Text("Crop bottom"); Slider(cropBottom, { cropBottom = it.coerceAtLeast(cropTop + 0.05f) }, valueRange = 0.05f..1f)
-                Text("Rotation"); Slider(imageRotation, { imageRotation = it }, valueRange = -180f..180f)
-            } },
-            confirmButton = { TextButton(onClick = {
-                rememberUndo()
-                val src = selected.bitmap
-                val l = (src.width * cropLeft).toInt().coerceIn(0, src.width - 1)
-                val t = (src.height * cropTop).toInt().coerceIn(0, src.height - 1)
-                val r = (src.width * cropRight).toInt().coerceIn(l + 1, src.width)
-                val b = (src.height * cropBottom).toInt().coerceIn(t + 1, src.height)
-                val cropped = if (l == 0 && t == 0 && r == src.width && b == src.height) src else Bitmap.createBitmap(src, l, t, r - l, b - t)
-                layers[selectedLayer] = selected.copy(bitmap = cropped, rotation = imageRotation)
-                showImageEditor = false
-            }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { showImageEditor = false }) { Text("Cancel") } }
-        )
+            }
+        }
     }
     if (showOpenDesign) {
         AlertDialog(onDismissRequest = { showOpenDesign = false },
