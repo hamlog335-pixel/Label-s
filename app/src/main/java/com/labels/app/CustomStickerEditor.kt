@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -191,12 +192,17 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             val ratio = printPixelWidth.toFloat() / printPixelHeight.toFloat().coerceAtLeast(1f)
             val frameWidth = minOf(maxWidth, maxHeight * ratio)
             val frameHeight = minOf(maxHeight, frameWidth / ratio)
+            // Rounded sticker corners: clip the canvas contents and draw the
+            // normal/warning border along the same rounded outline.
+            val stickerCornerShape = RoundedCornerShape(9.dp)
             BoxWithConstraints(
-                Modifier.size(frameWidth, frameHeight).clipToBounds()
+                Modifier.size(frameWidth, frameHeight)
+                    .clip(stickerCornerShape)
                     .background(Color.White)
                     .border(
                         width = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) 2.dp else 1.dp,
-                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density, androidx.compose.ui.platform.LocalDensity.current.fontScale) }) Color(0xFFE53935) else Color(0xFF202020)
+                        color = if (layers.any { isLayerOutsideSticker(it, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), localDensity.density, localDensity.fontScale) }) Color(0xFFE53935) else Color(0xFF202020),
+                        shape = stickerCornerShape
                     )
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
