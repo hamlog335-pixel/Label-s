@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.DialogProperties
 import java.io.File
 import java.io.FileOutputStream
@@ -398,8 +399,24 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             Spacer(Modifier.height(5.dp))
         }
 
-        saveMessage?.let { Text(it, color = Color(0xFF1765A8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-        status?.let { Text(it, color = Color(0xFFB42318), fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp)) }
+        saveMessage?.let { message ->
+            Popup(alignment = Alignment.TopCenter, onDismissRequest = {}) {
+                Surface(
+                    modifier = Modifier.padding(top = 12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFEAF2FF),
+                    shadowElevation = 6.dp
+                ) {
+                    Text(
+                        message,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = Color(0xFF1765A8),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
         Button(
             onClick = {
                 if (layers.isEmpty()) status = "Please add an image or text first."
