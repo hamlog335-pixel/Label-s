@@ -249,7 +249,8 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             var recordedGesture = false
                             detectTransformGestures { _, pan, zoomChange, rotationChange ->
                                 if (!recordedGesture) { rememberUndo(); recordedGesture = true }
-                                val current = layers.getOrNull(selectedLayer) ?: return@detectTransformGestures                                val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
+                                val current = layers.getOrNull(selectedLayer) ?: return@detectTransformGestures
+                                val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
                                 val nextY = (current.y + (pan.y / canvasHeight) * 0.5f).coerceIn(-0.5f, 0.5f)
                                 layers[selectedLayer] = current.copy(
                                     x = nextX,
@@ -688,7 +689,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     savedDesigns.forEachIndexed { index, file ->
                         val designData = remember(file) { runCatching { loadEditorDesign(context, file) }.getOrNull() }
                         val thumbnail = remember(designData) {
-                            designData?.let { runCatching { renderEditorBitmap(it.first, it.second.first, it.second.second) }.getOrNull() }
+                            designData?.let { runCatching { renderEditorBitmap(context, it.first, it.second.first, it.second.second) }.getOrNull() }
                         }
                         DisposableEffect(thumbnail) {
                             onDispose { thumbnail?.let { if (!it.isRecycled) it.recycle() } }
