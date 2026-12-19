@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +63,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.delay
 
-private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1, val fontKey: String = "noto_naskh")
+private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1, val fontKey: String = "jameel")
 
 @Composable
 fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePath: String? = null, onBack: () -> Unit) {
@@ -90,6 +91,9 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     var imageRotation by remember { mutableFloatStateOf(0f) }
     var showOpenDesign by remember { mutableStateOf(false) }
     var savedDesigns by remember { mutableStateOf<List<File>>(emptyList()) }
+    var savedActionFile by remember { mutableStateOf<File?>(null) }
+    var pendingSavedDelete by remember { mutableStateOf<File?>(null) }
+    var showClearSavedConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(initialDesignPath, initialImagePath) {
         try {
             if (!initialDesignPath.isNullOrBlank()) {
@@ -491,6 +495,21 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             TextButton(onClick = { layers[ti] = tl.copy(textAlign = 1) }) { Text("Center") }
                             TextButton(onClick = { layers[ti] = tl.copy(textAlign = 2) }) { Text("Right") }
                         }
+                        if (savedActionFile == file) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = {
+                                    try {
+                                        val loaded = designData ?: loadEditorDesign(context, file)
+                                        layers.clear(); layers.addAll(loaded.first)
+                                        widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
+                                        selectedLayer = 0; showOpenDesign = false; savedActionFile = null
+                                    } catch (e: Exception) { status = e.message ?: "Could not edit design." }
+                                }) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Edit", color = Color(0xFF1765A8)) }
+                                TextButton(onClick = { pendingSavedDelete = file; savedActionFile = null }) {
+                                    Icon(Icons.Default.Delete, null, tint = Color(0xFFB42318)); Spacer(Modifier.width(4.dp)); Text("Delete", color = Color(0xFFB42318))
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -685,6 +704,13 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             iconContentColor = Color(0xFF1765A8),
             text = {
                 Column(Modifier.heightIn(max = 390.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showClearSavedConfirm = true }, enabled = savedDesigns.isNotEmpty()) {
+                            Icon(Icons.Default.Delete, null, tint = Color(0xFF1765A8))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Clear All", color = Color(0xFF1765A8))
+                        }
+                    }
                     if (savedDesigns.isEmpty()) Text("No saved designs yet.")
                     savedDesigns.forEachIndexed { index, file ->
                         val designData = remember(file) { runCatching { loadEditorDesign(context, file) }.getOrNull() }
@@ -703,7 +729,9 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                     selectedLayer = 0; showOpenDesign = false; status = "Design opened."
                                 } catch (e: Exception) { status = e.message ?: "Could not open design." }
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 82.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 82.dp).pointerInput(file) {
+                                detectTapGestures(onLongPress = { savedActionFile = file })
+                            },
                             contentPadding = PaddingValues(8.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
@@ -738,6 +766,50 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB7D8F3))
                 ) { Text("Close") }
+            }
+        )
+    }
+    pendingSavedDelete?.let { file ->
+        AlertDialog(
+            onDismissRequest = { pendingSavedDelete = null },
+            containerColor = Color(0xFFEAF5FF),
+            titleContentColor = Color(0xFF1765A8),
+            textContentColor = Color(0xFF243B53),
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Delete saved design?", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete this saved design?") },
+            confirmButton = {
+                Button(onClick = {
+                    file.delete()
+                    savedDesigns = File(context.filesDir, "editor_designs").listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() } ?: emptyList()
+                    pendingSavedDelete = null
+                }, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8))) { Text("Yes") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { pendingSavedDelete = null }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8))) { Text("No") }
+            }
+        )
+    }
+    if (showClearSavedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearSavedConfirm = false },
+            containerColor = Color(0xFFEAF5FF),
+            titleContentColor = Color(0xFF1765A8),
+            textContentColor = Color(0xFF243B53),
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Clear Saved Designs?", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete all saved designs?") },
+            confirmButton = {
+                Button(onClick = {
+                    savedDesigns.forEach { it.delete() }
+                    savedDesigns = emptyList()
+                    showClearSavedConfirm = false
+                }, shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1765A8))) { Text("Yes") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showClearSavedConfirm = false }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1765A8))) { Text("No") }
             }
         )
     }
