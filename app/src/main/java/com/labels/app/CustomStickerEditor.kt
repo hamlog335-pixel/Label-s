@@ -544,8 +544,8 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                         },
                                         onDrag = { change, drag ->
                                             change.consume()
-                                            val dx = drag.x / size.width.coerceAtLeast(1f)
-                                            val dy = drag.y / size.height.coerceAtLeast(1f)
+                                            val dx = drag.x / size.width.coerceAtLeast(1).toFloat()
+                                            val dy = drag.y / size.height.coerceAtLeast(1).toFloat()
                                             when (dragMode) {
                                                 1 -> { cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - 0.05f); cropTop = (cropTop + dy).coerceIn(0f, cropBottom - 0.05f) }
                                                 2 -> { cropRight = (cropRight + dx).coerceIn(cropLeft + 0.05f, 1f); cropTop = (cropTop + dy).coerceIn(0f, cropBottom - 0.05f) }
