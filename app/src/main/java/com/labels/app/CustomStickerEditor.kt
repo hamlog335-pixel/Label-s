@@ -59,6 +59,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.delay
 
 private data class EditorLayer(val bitmap: Bitmap, val text: String? = null, val x: Float = 0f, val y: Float = 0f, val zoom: Float = 1f, val crop: Boolean = false, val rotation: Float = 0f, val fontSize: Float = 32f, val bold: Boolean = true, val textAlign: Int = 1)
 
@@ -77,6 +78,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
     var quantity by remember { mutableStateOf("1") }
     var printing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showImageEditor by remember { mutableStateOf(false) }
     var cropLeft by remember { mutableFloatStateOf(0f) }
@@ -105,6 +107,12 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             }
         } catch (e: Exception) {
             status = e.message ?: "Could not open this recent design."
+        }
+    }
+    LaunchedEffect(saveMessage) {
+        if (saveMessage != null) {
+            delay(1000)
+            saveMessage = null
         }
     }
     val undoStack = remember { mutableStateListOf<List<EditorLayer>>() }
@@ -152,7 +160,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             }
         }
         Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = "Design saved." } catch (e: Exception) { status = e.message ?: "Save failed." } }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
+            OutlinedButton(onClick = { try { saveEditorDesign(context, layers.toList(), width, height); status = null; saveMessage = "Design Saved" } catch (e: Exception) { status = e.message ?: "Save failed." } }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
                 Icon(Icons.Default.Save, null, modifier = Modifier.size(16.dp), tint = Color(0xFF1765A8)); Spacer(Modifier.width(4.dp)); Text("Save", fontSize = 12.sp)
             }
             OutlinedButton(onClick = { savedDesigns = File(context.filesDir, "editor_designs").listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() } ?: emptyList(); showOpenDesign = true }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(4.dp), shape = RoundedCornerShape(10.dp)) {
@@ -389,6 +397,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             Spacer(Modifier.height(5.dp))
         }
 
+        saveMessage?.let { Text(it, color = Color(0xFF1765A8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
         status?.let { Text(it, color = Color(0xFFB42318), fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp)) }
         Button(
             onClick = {
@@ -818,11 +827,18 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                     context.mainExecutor.execute {
                                         val designFile = saveEditorDesign(context, layers.toList(), width, height)
                                         saveEditorRecent(context, image, width, height, designFile)
-                                        printing = false; status = result; preview = false
-                                        previewBitmap?.recycle(); previewBitmap = null
+                                        printing = false; status = "Print Successfully"
                                     }
                                 } catch (e: Exception) {
-                                    context.mainExecutor.execute { printing = false; status = e.message ?: "Printing failed." }
+                                    context.mainExecutor.execute {
+                                        printing = false
+                                        val message = e.message.orEmpty()
+                                        status = when {
+                                            message.contains("bluetooth", true) || message.contains("reconnect", true) || message.contains("paired printer", true) -> "Bluetooth Connection Not Available"
+                                            message.contains("printer", true) || message.contains("connection", true) -> "Printer Not Available"
+                                            else -> "Print Failed"
+                                        }
+                                    }
                                 }
                             }.start()
                         },
@@ -830,7 +846,10 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(15.dp)
                     ) { Text(if (printing) "Sending to printer..." else "Print", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-                    Text("Make sure your label printer is connected.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 11.sp, color = Color.Gray)
+                    status?.let { message ->
+                        Text(message, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (message == "Print Successfully") Color(0xFF15803D) else Color(0xFFDC2626))
+                    }
                 }
             }
         }
