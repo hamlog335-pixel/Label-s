@@ -511,21 +511,6 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                             TextButton(onClick = { layers[ti] = tl.copy(textAlign = 1) }) { Text("Center") }
                             TextButton(onClick = { layers[ti] = tl.copy(textAlign = 2) }) { Text("Right") }
                         }
-                        if (savedActionFile == file) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = {
-                                    try {
-                                        val loaded = designData ?: loadEditorDesign(context, file)
-                                        layers.clear(); layers.addAll(loaded.first)
-                                        widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
-                                        selectedLayer = 0; showOpenDesign = false; savedActionFile = null
-                                    } catch (e: Exception) { status = e.message ?: "Could not edit design." }
-                                }) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Edit", color = Color(0xFF1765A8)) }
-                                TextButton(onClick = { pendingSavedDelete = file; savedActionFile = null }) {
-                                    Icon(Icons.Default.Delete, null, tint = Color(0xFFB42318)); Spacer(Modifier.width(4.dp)); Text("Delete", color = Color(0xFFB42318))
-                                }
-                            }
-                        }
                     }
                 }
             },
@@ -769,6 +754,21 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                                         color = Color(0xFF526174)
                                     )
                                     Text("Tap to open", fontSize = 10.sp, color = Color.Gray)
+                                }
+                            }
+                        }
+                        if (savedActionFile == file) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = {
+                                    try {
+                                        val loaded = designData ?: loadEditorDesign(context, file)
+                                        layers.clear(); layers.addAll(loaded.first)
+                                        widthText = loaded.second.first.toString(); heightText = loaded.second.second.toString()
+                                        selectedLayer = 0; showOpenDesign = false; savedActionFile = null
+                                    } catch (e: Exception) { status = e.message ?: "Could not edit design." }
+                                }) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text("Edit", color = Color(0xFF1765A8)) }
+                                TextButton(onClick = { pendingSavedDelete = file; savedActionFile = null }) {
+                                    Icon(Icons.Default.Delete, null, tint = Color(0xFFB42318)); Spacer(Modifier.width(4.dp)); Text("Delete", color = Color(0xFFB42318))
                                 }
                             }
                         }
