@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -464,16 +465,31 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                         singleLine = false,
                         maxLines = 5
                     )
+                    Text("Selected font preview", color = Color(0xFF1765A8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp, max = 70.dp)
+                            .background(Color.White, RoundedCornerShape(8.dp)).padding(6.dp),
+                        factory = { android.widget.TextView(it).apply {
+                            textSize = 18f
+                            setTextColor(android.graphics.Color.BLACK)
+                            gravity = android.view.Gravity.CENTER_VERTICAL
+                        } },
+                        update = {
+                            it.text = textDraft.ifBlank { "Your text will look like this" }
+                            it.typeface = editorTypeface(context, fontDraft, false)
+                        }
+                    )
                     Text("Urdu Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
                     val urduFonts = listOf(
                         "jameel" to "جمیل نوری نستعلیق",
                         "noto_nastaliq" to "نوٹو نستعلیق اردو",
                         "noto_naskh" to "نوٹو نسخ"
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         urduFonts.forEach { (key, name) ->
                             FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
-                                label = { Text(name, fontSize = 12.sp) }, modifier = Modifier.fillMaxWidth())
+                                label = { Text(name, fontSize = 9.sp, maxLines = 1) },
+                                modifier = Modifier.weight(1f))
                         }
                     }
                     Text("English Fonts", fontWeight = FontWeight.SemiBold, color = Color(0xFF1765A8), fontSize = 12.sp)
