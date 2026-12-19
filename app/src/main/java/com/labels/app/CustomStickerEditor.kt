@@ -133,7 +133,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
         }
     }
 
-    val width = widthText.toIntOrNull()?.coerceIn(1, 200) ?: 50
+    val width = widthText.toIntOrNull()?.coerceIn(1, 54) ?: 50
     val height = heightText.toIntOrNull()?.coerceIn(1, 200) ?: 50
     val selected = layers.getOrNull(selectedLayer)
     val localDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -207,50 +207,36 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             ) {
                 val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                layers.forEachIndexed { index, layer ->
-                    val dragModifier = if (index == selectedLayer) Modifier.pointerInput(index, selectedLayer) {
-                        var recordedGesture = false
-                        detectTransformGestures { _, pan, zoomChange, rotationChange ->
-                            if (!recordedGesture) { rememberUndo(); recordedGesture = true }
-                            val current = layers.getOrNull(index) ?: return@detectTransformGestures
-                            // Drag distance is normalized against the full sticker canvas,
-                            // not the selected text/image bounds. This prevents small text
-                            // layers from racing across the canvas under a short finger movement.
-                            // A 0.5 sensitivity gives finer placement while retaining direct touch.
-                            val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
-                            val nextY = (current.y + (pan.y / canvasHeight) * 0.5f).coerceIn(-0.5f, 0.5f)
-                            layers[index] = current.copy(
-                                x = nextX, y = nextY,
-                                zoom = (current.zoom * zoomChange).coerceIn(0.25f, 4f),
-                                rotation = (current.rotation + rotationChange).coerceIn(-180f, 180f)
-                            )
+                val editorCanvasBitmap = remember(layers.toList(), width, height) {
+                    renderEditorBitmap(layers.toList(), width, height)
+                }
+                DisposableEffect(editorCanvasBitmap) {
+                    onDispose { if (!editorCanvasBitmap.isRecycled) editorCanvasBitmap.recycle() }
+                }
+                Image(
+                    bitmap = editorCanvasBitmap.asImageBitmap(),
+                    contentDescription = "Sticker canvas",
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (selectedLayer in layers.indices) {
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(selectedLayer, layers.size) {
+                            var recordedGesture = false
+                            detectTransformGestures { _, pan, zoomChange, rotationChange ->
+                                if (!recordedGesture) { rememberUndo(); recordedGesture = true }
+                                val current = layers.getOrNull(selectedLayer) ?: return@detectTransformGestures
+                                val nextX = (current.x + (pan.x / canvasWidth) * 0.5f).coerceIn(-0.5f, 0.5f)
+                                val nextY = (current.y + (pan.y / canvasHeight) * 0.5f).coerceIn(-0.5f, 0.5f)
+                                layers[selectedLayer] = current.copy(
+                                    x = nextX,
+                                    y = nextY,
+                                    zoom = (current.zoom * zoomChange).coerceIn(0.25f, 4f),
+                                    rotation = (current.rotation + rotationChange).coerceIn(-180f, 180f)
+                                )
+                            }
                         }
-                    } else Modifier
-                    if (layer.text == null) {
-                        Image(
-                            bitmap = layer.bitmap.asImageBitmap(),
-                            contentDescription = "Sticker image " + (index + 1),
-                            contentScale = if (layer.crop) ContentScale.Crop else ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = layer.zoom; scaleY = layer.zoom; rotationZ = layer.rotation
-                                translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
-                            }.then(dragModifier)
-                        )
-                    } else {
-                        Text(
-                            text = layer.text,
-                            color = Color.Black,
-                            // Editor text uses the same pixel size as renderEditorBitmap().
-                            // Convert px to sp here so Compose's density/fontScale conversion
-                            // does not enlarge or shrink text relative to the printed bitmap.
-                            fontSize = (layer.fontSize * layer.zoom / (localDensity.density * localDensity.fontScale)).sp,
-                            fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
-                            textAlign = when (layer.textAlign) { 0 -> TextAlign.Start; 2 -> TextAlign.End; else -> TextAlign.Center },
-                            modifier = Modifier.align(Alignment.Center).graphicsLayer {
-                                translationX = layer.x * canvasWidth; translationY = layer.y * canvasHeight
-                            }.then(dragModifier)
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -536,7 +522,7 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
             } },
             confirmButton = { TextButton(onClick = {
                 val w = widthText.toIntOrNull(); val h = heightText.toIntOrNull()
-                if (w != null && h != null && w in 1..200 && h in 1..200) showResize = false else status = "Enter a size from 1 to 200 mm."
+                if (w != null && h != null && w in 1..54 && h in 1..200) { widthText = w.toString(); heightText = h.toString(); showResize = false; status = null } else status = "Width must be 1–54 mm and height 1–200 mm."
             }) { Text("Apply") } },
             dismissButton = { TextButton(onClick = { showResize = false }) { Text("Cancel") } }
         )
@@ -633,8 +619,17 @@ private fun renderEditorBitmap(layers: List<EditorLayer>, widthMm: Int, heightMm
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, if (layer.bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             }
             val x = w / 2f + layer.x * w
-            val y = h / 2f + layer.y * h - (textPaint.ascent() + textPaint.descent()) / 2f
-            canvas.drawText(layer.text, x, y, textPaint)
+            val centerY = h / 2f + layer.y * h
+            val lines = layer.text.split("\n")
+            val lineHeight = textPaint.descent() - textPaint.ascent()
+            val totalHeight = lineHeight * lines.size.coerceAtLeast(1)
+            val firstBaseline = centerY - totalHeight / 2f - textPaint.ascent()
+            canvas.save()
+            canvas.rotate(layer.rotation, x, centerY)
+            lines.forEachIndexed { lineIndex, line ->
+                canvas.drawText(line, x, firstBaseline + lineIndex * lineHeight, textPaint)
+            }
+            canvas.restore()
         } else {
             val b = layer.bitmap
             val fit = if (layer.crop) max(w.toFloat() / b.width, h.toFloat() / b.height) else min(w.toFloat() / b.width, h.toFloat() / b.height)
