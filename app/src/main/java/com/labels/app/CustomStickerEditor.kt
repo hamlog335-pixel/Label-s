@@ -488,7 +488,20 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         urduFonts.forEach { (key, name) ->
                             FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
-                                label = { Text(name, fontSize = 9.sp, maxLines = 1) },
+                                label = {
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        factory = { android.widget.TextView(it).apply {
+                                            textSize = 10f
+                                            setTextColor(android.graphics.Color.rgb(23, 101, 168))
+                                            gravity = android.view.Gravity.CENTER
+                                        } },
+                                        update = {
+                                            it.text = name
+                                            it.typeface = editorTypeface(context, key, false)
+                                        }
+                                    )
+                                },
                                 modifier = Modifier.weight(1f))
                         }
                     }
@@ -496,7 +509,20 @@ fun CustomStickerEditorScreen(initialDesignPath: String? = null, initialImagePat
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("roboto" to "Roboto", "sans_serif" to "Sans Serif", "serif" to "Serif").forEach { (key, name) ->
                             FilterChip(selected = fontDraft == key, onClick = { fontDraft = key },
-                                label = { Text(name, fontSize = 10.sp) }, modifier = Modifier.weight(1f))
+                                label = {
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        factory = { android.widget.TextView(it).apply {
+                                            textSize = 10f
+                                            setTextColor(android.graphics.Color.rgb(23, 101, 168))
+                                            gravity = android.view.Gravity.CENTER
+                                        } },
+                                        update = {
+                                            it.text = name
+                                            it.typeface = editorTypeface(context, key, false)
+                                        }
+                                    )
+                                }, modifier = Modifier.weight(1f))
                         }
                     }
                     val ti = editingTextLayer
