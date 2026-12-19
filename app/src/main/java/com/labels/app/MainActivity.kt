@@ -172,7 +172,7 @@ private fun LabelsApp() {
                     }
                 }
             } catch (_: Exception) { }
-            saved.sortedByDescending { it.timestamp }
+            saved.sortedByDescending { it.timestamp }.take(20)
         })
     }
     var editorDesignToOpen by remember { mutableStateOf<String?>(null) }
@@ -233,9 +233,9 @@ private fun LabelsApp() {
                             val newLabel = LabelData(name, purchase, retail, code)
                             label = newLabel
                             val recentEntry = RecentSticker(newLabel, selected!!.width, selected!!.height, id = "auto_${System.currentTimeMillis()}")
-                            recentItems = (listOf(recentEntry) + recentItems).take(40)
+                            recentItems = (listOf(recentEntry) + recentItems).sortedByDescending { it.timestamp }.take(20)
                             val historyJson = org.json.JSONArray()
-                            recentItems.filter { it.kind == "automatic" }.take(20).forEach { entry ->
+                            recentItems.filter { it.kind == "automatic" }.forEach { entry ->
                                 historyJson.put(org.json.JSONObject().apply {
                                     put("name", entry.data.name)
                                     put("purchase", entry.data.purchase)
